@@ -14,8 +14,14 @@
 !/tests/
 !/tools/
 !/artifacts/
+!/android/
 
 node_modules/
 dist/
+*.apk
+*.idsig
+*.jks
+*.p12
+*.keystore
 *.log
 .DS_Store

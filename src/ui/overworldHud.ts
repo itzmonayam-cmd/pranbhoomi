@@ -1,10 +1,11 @@
-// Overworld HUD & Live 3-Zone Connected Minimap for Pranbhoomi: Echoes of the Black Monsoon
+// Overworld HUD, Mobile Landscape Thumb D-Pad/Interact Controls & Live 3-Zone Connected Minimap
 
 import {
   SPECIES_DATA,
   ZONES_DATA,
   getActiveZoneProps,
   type GameState,
+  type NearbyInteractable,
   type ZoneId,
 } from '../sim';
 import { soundEngine } from '../audio/soundEngine';
@@ -15,9 +16,19 @@ export interface OverworldHudCallbacks {
   onOpenWorldMap: () => void;
   onOpenSave: () => void;
   onToggleMute: () => void;
+  onTouchMoveChange: (dx: number, dz: number) => void;
+  onTouchInteract: () => void;
 }
 
 const ORDERED_ZONES: ZoneId[] = ['taltoli_ghat', 'banshbon_trail', 'lal_mati_shrine'];
+
+function detectDefaultTouchEnabled(): boolean {
+  if (typeof window === 'undefined') return false;
+  const ua = navigator.userAgent || '';
+  if (/Android|iPhone|iPad|iPod|Mobile/i.test(ua)) return true;
+  if (window.matchMedia?.('(pointer: coarse)').matches) return true;
+  return navigator.maxTouchPoints > 0;
+}
 
 export class OverworldHud {
   private root: HTMLElement;
@@ -31,8 +42,25 @@ export class OverworldHud {
   private minimapCanvas: HTMLCanvasElement;
   private minimapCtx: CanvasRenderingContext2D;
   private muteBtn: HTMLButtonElement;
+  private touchToggleBtn: HTMLButtonElement;
+
+  private touchLayerEl: HTMLElement;
+  private dpadEl: HTMLElement;
+  private dpadUpEl: HTMLElement;
+  private dpadDownEl: HTMLElement;
+  private dpadLeftEl: HTMLElement;
+  private dpadRightEl: HTMLElement;
+  private touchInteractBtn: HTMLButtonElement;
+  private touchInteractLabelEl: HTMLElement;
+
+  private touchControlsVisible: boolean;
+  private activeDpadPointerId: number | null = null;
+  private callbacks: OverworldHudCallbacks;
 
   constructor(parent: HTMLElement, callbacks: OverworldHudCallbacks) {
+    this.callbacks = callbacks;
+    this.touchControlsVisible = detectDefaultTouchEnabled();
+
     this.root = document.createElement('div');
     this.root.className = 'ow-hud-root hidden';
     this.root.setAttribute('data-testid', 'overworld-hud');
@@ -60,16 +88,34 @@ export class OverworldHud {
           <canvas class="ow-minimap-canvas" width="280" height="68" data-testid="live-minimap"></canvas>
         </div>
         <div class="ow-toolbar">
-          <button type="button" class="pran-btn" data-testid="ow-party-btn">🪷 Pranjib [P]</button>
-          <button type="button" class="pran-btn slate" data-testid="ow-bag-btn">🏺 Thole [B]</button>
+          <button type="button" class="pran-btn" data-testid="ow-party-btn">🪷 Pranjib</button>
+          <button type="button" class="pran-btn slate" data-testid="ow-bag-btn">🏺 Thole</button>
           <button type="button" class="pran-btn slate" data-testid="ow-map-btn">🗺️ Map</button>
           <button type="button" class="pran-btn slate" data-testid="ow-save-btn">📜 Save</button>
-          <button type="button" class="pran-btn slate" data-testid="ow-mute-btn">🔊 [M]</button>
+          <button type="button" class="pran-btn slate" data-testid="ow-touch-toggle-btn">🎮 D-Pad</button>
+          <button type="button" class="pran-btn slate" data-testid="ow-mute-btn">🔊</button>
+        </div>
+      </div>
+
+      <div class="ow-touch-layer" data-testid="ow-touch-controls">
+        <div class="touch-dpad" data-testid="touch-dpad">
+          <div class="dpad-btn dpad-up" data-role="dpad-up">▲</div>
+          <div class="dpad-btn dpad-down" data-role="dpad-down">▼</div>
+          <div class="dpad-btn dpad-left" data-role="dpad-left">◀</div>
+          <div class="dpad-btn dpad-right" data-role="dpad-right">▶</div>
+          <div class="dpad-center"></div>
+        </div>
+
+        <div class="touch-action-cluster">
+          <button type="button" class="touch-interact-btn" data-testid="touch-interact-btn">
+            <span class="touch-interact-icon">🪔</span>
+            <span class="touch-interact-label">Inspect</span>
+          </button>
         </div>
       </div>
 
       <div class="ow-controls-bar">
-        WASD / Arrows / Click: Walk • E / Space: Interact • P: Pranjib Party • B: Thole Bag • M: Audio Mute
+        D-Pad / Tap / WASD: Walk • Action / E: Interact • Pranjib: Party • Thole: Bag & Pran-Kosh
       </div>
     `;
 
@@ -85,6 +131,18 @@ export class OverworldHud {
     this.minimapCanvas = this.root.querySelector('.ow-minimap-canvas')!;
     this.minimapCtx = this.minimapCanvas.getContext('2d')!;
     this.muteBtn = this.root.querySelector('[data-testid="ow-mute-btn"]')!;
+    this.touchToggleBtn = this.root.querySelector('[data-testid="ow-touch-toggle-btn"]')!;
+
+    this.touchLayerEl = this.root.querySelector('[data-testid="ow-touch-controls"]')!;
+    this.dpadEl = this.root.querySelector('[data-testid="touch-dpad"]')!;
+    this.dpadUpEl = this.root.querySelector('[data-role="dpad-up"]')!;
+    this.dpadDownEl = this.root.querySelector('[data-role="dpad-down"]')!;
+    this.dpadLeftEl = this.root.querySelector('[data-role="dpad-left"]')!;
+    this.dpadRightEl = this.root.querySelector('[data-role="dpad-right"]')!;
+    this.touchInteractBtn = this.root.querySelector('[data-testid="touch-interact-btn"]')!;
+    this.touchInteractLabelEl = this.touchInteractBtn.querySelector('.touch-interact-label')!;
+
+    this.syncTouchVisibility();
 
     this.root.querySelector('[data-testid="ow-party-btn"]')!.addEventListener('click', () => {
       soundEngine.playUiSelect();
@@ -102,16 +160,116 @@ export class OverworldHud {
       soundEngine.playUiSelect();
       callbacks.onOpenSave();
     });
+    this.touchToggleBtn.addEventListener('click', () => {
+      soundEngine.playUiSelect();
+      this.touchControlsVisible = !this.touchControlsVisible;
+      this.resetDpad();
+      this.syncTouchVisibility();
+    });
     this.muteBtn.addEventListener('click', () => {
       callbacks.onToggleMute();
     });
+
+    this.bindTouchDpadAndInteract();
+  }
+
+  private syncTouchVisibility(): void {
+    this.touchLayerEl.classList.toggle('hidden', !this.touchControlsVisible);
+    this.touchToggleBtn.classList.toggle('gold', this.touchControlsVisible);
+    this.touchToggleBtn.classList.toggle('slate', !this.touchControlsVisible);
+  }
+
+  private bindTouchDpadAndInteract(): void {
+    const updateFromPointer = (ev: PointerEvent): void => {
+      const rect = this.dpadEl.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) return;
+      const cx = rect.left + rect.width * 0.5;
+      const cy = rect.top + rect.height * 0.5;
+      const rx = (ev.clientX - cx) / (rect.width * 0.5);
+      const ry = (ev.clientY - cy) / (rect.height * 0.5);
+      const mag = Math.hypot(rx, ry);
+
+      if (mag < 0.16) {
+        this.applyDpadVector(0, 0);
+        return;
+      }
+
+      // Snap near-cardinal thumb angles cleanly while allowing smooth 8-way diagonal steering
+      let dx = Math.abs(rx) > 0.28 ? Math.sign(rx) : 0;
+      let dz = Math.abs(ry) > 0.28 ? Math.sign(ry) : 0;
+      if (dx === 0 && dz === 0) {
+        if (Math.abs(rx) >= Math.abs(ry)) dx = Math.sign(rx);
+        else dz = Math.sign(ry);
+      }
+      this.applyDpadVector(dx, dz);
+    };
+
+    this.dpadEl.addEventListener('pointerdown', (ev) => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      soundEngine.unlock();
+      if (!this.touchControlsVisible) {
+        this.touchControlsVisible = true;
+        this.syncTouchVisibility();
+      }
+      this.activeDpadPointerId = ev.pointerId;
+      try {
+        this.dpadEl.setPointerCapture(ev.pointerId);
+      } catch {
+        // Ignore if synthetic pointer
+      }
+      updateFromPointer(ev);
+    });
+
+    this.dpadEl.addEventListener('pointermove', (ev) => {
+      if (this.activeDpadPointerId !== ev.pointerId) return;
+      ev.preventDefault();
+      ev.stopPropagation();
+      updateFromPointer(ev);
+    });
+
+    const release = (ev: PointerEvent): void => {
+      if (this.activeDpadPointerId !== ev.pointerId) return;
+      ev.preventDefault();
+      ev.stopPropagation();
+      this.resetDpad();
+    };
+
+    this.dpadEl.addEventListener('pointerup', release);
+    this.dpadEl.addEventListener('pointercancel', release);
+    this.dpadEl.addEventListener('lostpointercapture', () => {
+      this.resetDpad();
+    });
+
+    this.touchInteractBtn.addEventListener('pointerdown', (ev) => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      soundEngine.unlock();
+      this.callbacks.onTouchInteract();
+    });
+  }
+
+  public resetDpad(): void {
+    this.activeDpadPointerId = null;
+    this.applyDpadVector(0, 0);
+  }
+
+  private applyDpadVector(dx: number, dz: number): void {
+    this.dpadLeftEl.classList.toggle('active', dx < 0);
+    this.dpadRightEl.classList.toggle('active', dx > 0);
+    this.dpadUpEl.classList.toggle('active', dz < 0);
+    this.dpadDownEl.classList.toggle('active', dz > 0);
+    this.callbacks.onTouchMoveChange(dx, dz);
   }
 
   public setVisible(visible: boolean): void {
     this.root.classList.toggle('hidden', !visible);
+    if (!visible) {
+      this.resetDpad();
+    }
   }
 
-  public update(state: GameState): void {
+  public update(state: GameState, nearbyInteractable: NearbyInteractable | null = null): void {
     const zone = ZONES_DATA[state.player.zoneId];
     this.zoneTitleEl.textContent = zone.name;
     this.zoneBnEl.textContent = zone.bengaliName;
@@ -149,10 +307,32 @@ export class OverworldHud {
         orbsHtml += '<span class="team-orb healthy"></span>';
       }
     }
-    this.orbsEl.innerHTML = orbsHtml;
+    if (this.orbsEl.innerHTML !== orbsHtml) {
+      this.orbsEl.innerHTML = orbsHtml;
+    }
 
-    this.muteBtn.textContent = soundEngine.isMuted() ? '🔇 [M]' : '🔊 [M]';
+    this.muteBtn.textContent = soundEngine.isMuted() ? '🔇' : '🔊';
     this.minimapLabelEl.textContent = `X:${Math.round(state.player.x)}`;
+
+    // Contextual Touch Interact Button label & highlight
+    if (nearbyInteractable) {
+      this.touchInteractBtn.classList.add('ready');
+      const kind = nearbyInteractable.prop.kind;
+      if (kind === 'mentor_shrine') {
+        this.touchInteractLabelEl.textContent = state.party.length === 0 ? '✦ Bond' : '✦ Heal';
+      } else if (kind === 'lantern_heal') {
+        this.touchInteractLabelEl.textContent = '✦ Heal Party';
+      } else if (kind === 'clay_pot') {
+        this.touchInteractLabelEl.textContent = '✦ Break Pot';
+      } else if (kind === 'ward_stone') {
+        this.touchInteractLabelEl.textContent = '✦ Ward-Stone';
+      } else {
+        this.touchInteractLabelEl.textContent = '✦ Interact';
+      }
+    } else {
+      this.touchInteractBtn.classList.remove('ready');
+      this.touchInteractLabelEl.textContent = 'Action';
+    }
 
     this.renderMinimap(state);
   }
@@ -163,11 +343,9 @@ export class OverworldHud {
     const H = this.minimapCanvas.height; // 68
     ctx.clearRect(0, 0, W, H);
 
-    // Background river-delta slate
     ctx.fillStyle = '#0e1520';
     ctx.fillRect(0, 0, W, H);
 
-    // Render 3 connected zone boxes left-to-right: Taltoli Ghat -> Banshbon Trail -> Lal-Mati Shrine
     const pad = 6;
     const gap = 8;
     const segW = (W - pad * 2 - gap * 2) / 3;
@@ -180,7 +358,6 @@ export class OverworldHud {
       const isCurrent = state.player.zoneId === zId;
       const visited = isCurrent || Boolean(state.zoneMemory[zId]?.visited);
 
-      // Connecting golden bridge line to next zone
       if (idx < 2) {
         ctx.strokeStyle = state.party.length > 0 ? '#deb057' : 'rgba(222, 176, 87, 0.3)';
         ctx.lineWidth = 2;
@@ -190,7 +367,6 @@ export class OverworldHud {
         ctx.stroke();
       }
 
-      // Zone floor fill
       ctx.fillStyle = isCurrent
         ? zId === 'taltoli_ghat'
           ? 'rgba(138, 86, 42, 0.48)'
@@ -207,7 +383,6 @@ export class OverworldHud {
       ctx.fill();
       ctx.stroke();
 
-      // Zone tiny label above
       ctx.fillStyle = isCurrent ? '#fae09e' : '#9aa4b8';
       ctx.font = '700 9px system-ui, sans-serif';
       ctx.textAlign = 'center';
@@ -217,7 +392,6 @@ export class OverworldHud {
         12
       );
 
-      // Encounter reed patches inside zone
       for (const patch of zDef.encounterPatches) {
         const px0 = sx + (patch.xMin / zDef.worldWidth) * segW;
         const pw = ((patch.xMax - patch.xMin) / zDef.worldWidth) * segW;
@@ -225,7 +399,6 @@ export class OverworldHud {
         ctx.fillRect(px0, segY + 4, pw, segH - 8);
       }
 
-      // Active props (lanterns, intact pots, ward-stone)
       const props = getActiveZoneProps(state, zId);
       for (const prop of props) {
         if (prop.kind === 'pillar' || prop.kind === 'tall_reeds') continue;
@@ -245,7 +418,6 @@ export class OverworldHud {
         ctx.fill();
       }
 
-      // Live Player Dot in active zone
       if (isCurrent) {
         const px = sx + (state.player.x / zDef.worldWidth) * segW;
         const py =

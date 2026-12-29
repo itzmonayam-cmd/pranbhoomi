@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-29T09:53:46.471Z",
+  "generatedAt": "2026-12-29T14:30:44.840Z",
   "generator": "tools/verify-assets.mjs",
   "totalExpectedAssets": 43,
   "totalAssets": 27,
@@ -7,26 +7,26 @@
   "totalBackdrops": 7,
   "pendingQuotaCount": 16,
   "pendingQuota": [
-    "/assets/creatures/agnipakhi_hit.png",
-    "/assets/creatures/agnipakhi_faint.png",
-    "/assets/creatures/jalshishu_hit.png",
-    "/assets/creatures/jalshishu_faint.png",
-    "/assets/creatures/baghshabok_hit.png",
-    "/assets/creatures/baghshabok_faint.png",
-    "/assets/creatures/jonakipoka_hit.png",
-    "/assets/creatures/jonakipoka_faint.png",
-    "/assets/creatures/pankakachhop_attack.png",
-    "/assets/creatures/pankakachhop_hit.png",
-    "/assets/creatures/pankakachhop_faint.png",
-    "/assets/creatures/nishichhaya_attack.png",
-    "/assets/creatures/nishichhaya_hit.png",
-    "/assets/creatures/nishichhaya_faint.png",
-    "/assets/creatures/kalkumbhir_hit.png",
-    "/assets/creatures/kalkumbhir_faint.png"
+    "./assets/creatures/agnipakhi_hit.png",
+    "./assets/creatures/agnipakhi_faint.png",
+    "./assets/creatures/jalshishu_hit.png",
+    "./assets/creatures/jalshishu_faint.png",
+    "./assets/creatures/baghshabok_hit.png",
+    "./assets/creatures/baghshabok_faint.png",
+    "./assets/creatures/jonakipoka_hit.png",
+    "./assets/creatures/jonakipoka_faint.png",
+    "./assets/creatures/pankakachhop_attack.png",
+    "./assets/creatures/pankakachhop_hit.png",
+    "./assets/creatures/pankakachhop_faint.png",
+    "./assets/creatures/nishichhaya_attack.png",
+    "./assets/creatures/nishichhaya_hit.png",
+    "./assets/creatures/nishichhaya_faint.png",
+    "./assets/creatures/kalkumbhir_hit.png",
+    "./assets/creatures/kalkumbhir_faint.png"
   ],
   "assets": {
-    "/assets/heroes/warden_idle.png": {
-      "path": "/assets/heroes/warden_idle.png",
+    "./assets/heroes/warden_idle.png": {
+      "path": "./assets/heroes/warden_idle.png",
       "kind": "hero",
       "format": "png-rgba",
       "width": 459,
@@ -35,8 +35,8 @@
       "footYRatio": 0.9979,
       "canonicalFacing": "right"
     },
-    "/assets/heroes/warden_walk_1.png": {
-      "path": "/assets/heroes/warden_walk_1.png",
+    "./assets/heroes/warden_walk_1.png": {
+      "path": "./assets/heroes/warden_walk_1.png",
       "kind": "hero",
       "format": "png-rgba",
       "width": 472,
@@ -45,8 +45,8 @@
       "footYRatio": 0.9979,
       "canonicalFacing": "right"
     },
-    "/assets/heroes/warden_walk_2.png": {
-      "path": "/assets/heroes/warden_walk_2.png",
+    "./assets/heroes/warden_walk_2.png": {
+      "path": "./assets/heroes/warden_walk_2.png",
       "kind": "hero",
       "format": "png-rgba",
       "width": 470,
@@ -55,8 +55,8 @@
       "footYRatio": 0.9979,
       "canonicalFacing": "right"
     },
-    "/assets/creatures/agnipakhi_idle.png": {
-      "path": "/assets/creatures/agnipakhi_idle.png",
+    "./assets/creatures/agnipakhi_idle.png": {
+      "path": "./assets/creatures/agnipakhi_idle.png",
       "kind": "creature",
       "format": "png-rgba",
       "width": 865,
@@ -65,8 +65,8 @@
       "footYRatio": 0.9978,
       "canonicalFacing": "right"
     },
-    "/assets/creatures/agnipakhi_attack.png": {
-      "path": "/assets/creatures/agnipakhi_attack.png",
+    "./assets/creatures/agnipakhi_attack.png": {
+      "path": "./assets/creatures/agnipakhi_attack.png",
       "kind": "creature",
       "format": "png-rgba",
       "width": 934,
@@ -75,8 +75,8 @@
       "footYRatio": 0.9978,
       "canonicalFacing": "right"
     },
-    "/assets/creatures/jalshishu_idle.png": {
-      "path": "/assets/creatures/jalshishu_idle.png",
+    "./assets/creatures/jalshishu_idle.png": {
+      "path": "./assets/creatures/jalshishu_idle.png",
       "kind": "creature",
       "format": "png-rgba",
       "width": 910,
@@ -85,8 +85,8 @@
       "footYRatio": 0.9978,
       "canonicalFacing": "right"
     },
-    "/assets/creatures/jalshishu_attack.png": {
-      "path": "/assets/creatures/jalshishu_attack.png",
+    "./assets/creatures/jalshishu_attack.png": {
+      "path": "./assets/creatures/jalshishu_attack.png",
       "kind": "creature",
       "format": "png-rgba",
       "width": 940,
@@ -95,8 +95,8 @@
       "footYRatio": 0.9978,
       "canonicalFacing": "right"
     },
-    "/assets/creatures/baghshabok_idle.png": {
-      "path": "/assets/creatures/baghshabok_idle.png",
+    "./assets/creatures/baghshabok_idle.png": {
+      "path": "./assets/creatures/baghshabok_idle.png",
       "kind": "creature",
       "format": "png-rgba",
       "width": 834,
@@ -105,8 +105,8 @@
       "footYRatio": 0.9973,
       "canonicalFacing": "right"
     },
-    "/assets/creatures/baghshabok_attack.png": {
-      "path": "/assets/creatures/baghshabok_attack.png",
+    "./assets/creatures/baghshabok_attack.png": {
+      "path": "./assets/creatures/baghshabok_attack.png",
       "kind": "creature",
       "format": "png-rgba",
       "width": 927,
@@ -115,8 +115,8 @@
       "footYRatio": 0.9975,
       "canonicalFacing": "right"
     },
-    "/assets/creatures/jonakipoka_idle.png": {
-      "path": "/assets/creatures/jonakipoka_idle.png",
+    "./assets/creatures/jonakipoka_idle.png": {
+      "path": "./assets/creatures/jonakipoka_idle.png",
       "kind": "creature",
       "format": "png-rgba",
       "width": 900,
@@ -125,8 +125,8 @@
       "footYRatio": 0.9976,
       "canonicalFacing": "left"
     },
-    "/assets/creatures/jonakipoka_attack.png": {
-      "path": "/assets/creatures/jonakipoka_attack.png",
+    "./assets/creatures/jonakipoka_attack.png": {
+      "path": "./assets/creatures/jonakipoka_attack.png",
       "kind": "creature",
       "format": "png-rgba",
       "width": 951,
@@ -135,8 +135,8 @@
       "footYRatio": 0.9979,
       "canonicalFacing": "left"
     },
-    "/assets/creatures/pankakachhop_idle.png": {
-      "path": "/assets/creatures/pankakachhop_idle.png",
+    "./assets/creatures/pankakachhop_idle.png": {
+      "path": "./assets/creatures/pankakachhop_idle.png",
       "kind": "creature",
       "format": "png-rgba",
       "width": 916,
@@ -145,8 +145,8 @@
       "footYRatio": 0.9979,
       "canonicalFacing": "left"
     },
-    "/assets/creatures/nishichhaya_idle.png": {
-      "path": "/assets/creatures/nishichhaya_idle.png",
+    "./assets/creatures/nishichhaya_idle.png": {
+      "path": "./assets/creatures/nishichhaya_idle.png",
       "kind": "creature",
       "format": "png-rgba",
       "width": 861,
@@ -155,8 +155,8 @@
       "footYRatio": 0.9976,
       "canonicalFacing": "left"
     },
-    "/assets/creatures/kalkumbhir_idle.png": {
-      "path": "/assets/creatures/kalkumbhir_idle.png",
+    "./assets/creatures/kalkumbhir_idle.png": {
+      "path": "./assets/creatures/kalkumbhir_idle.png",
       "kind": "creature",
       "format": "png-rgba",
       "width": 969,
@@ -165,8 +165,8 @@
       "footYRatio": 0.9972,
       "canonicalFacing": "left"
     },
-    "/assets/creatures/kalkumbhir_attack.png": {
-      "path": "/assets/creatures/kalkumbhir_attack.png",
+    "./assets/creatures/kalkumbhir_attack.png": {
+      "path": "./assets/creatures/kalkumbhir_attack.png",
       "kind": "creature",
       "format": "png-rgba",
       "width": 969,
@@ -175,8 +175,8 @@
       "footYRatio": 0.9972,
       "canonicalFacing": "left"
     },
-    "/assets/world/prop_lantern.png": {
-      "path": "/assets/world/prop_lantern.png",
+    "./assets/world/prop_lantern.png": {
+      "path": "./assets/world/prop_lantern.png",
       "kind": "prop",
       "format": "png-rgba",
       "width": 308,
@@ -185,8 +185,8 @@
       "footYRatio": 0.9979,
       "canonicalFacing": "none"
     },
-    "/assets/world/prop_terracotta_pillar.png": {
-      "path": "/assets/world/prop_terracotta_pillar.png",
+    "./assets/world/prop_terracotta_pillar.png": {
+      "path": "./assets/world/prop_terracotta_pillar.png",
       "kind": "prop",
       "format": "png-rgba",
       "width": 437,
@@ -195,8 +195,8 @@
       "footYRatio": 0.9979,
       "canonicalFacing": "none"
     },
-    "/assets/world/prop_clay_pot.png": {
-      "path": "/assets/world/prop_clay_pot.png",
+    "./assets/world/prop_clay_pot.png": {
+      "path": "./assets/world/prop_clay_pot.png",
       "kind": "prop",
       "format": "png-rgba",
       "width": 510,
@@ -205,8 +205,8 @@
       "footYRatio": 0.9968,
       "canonicalFacing": "none"
     },
-    "/assets/world/prop_tall_reeds.png": {
-      "path": "/assets/world/prop_tall_reeds.png",
+    "./assets/world/prop_tall_reeds.png": {
+      "path": "./assets/world/prop_tall_reeds.png",
       "kind": "prop",
       "format": "png-rgba",
       "width": 851,
@@ -215,8 +215,8 @@
       "footYRatio": 0.9977,
       "canonicalFacing": "none"
     },
-    "/assets/world/prop_ward_stone.png": {
-      "path": "/assets/world/prop_ward_stone.png",
+    "./assets/world/prop_ward_stone.png": {
+      "path": "./assets/world/prop_ward_stone.png",
       "kind": "prop",
       "format": "png-rgba",
       "width": 493,
@@ -225,56 +225,56 @@
       "footYRatio": 0.9977,
       "canonicalFacing": "none"
     },
-    "/assets/world/world_map_board.jpg": {
-      "path": "/assets/world/world_map_board.jpg",
+    "./assets/world/world_map_board.jpg": {
+      "path": "./assets/world/world_map_board.jpg",
       "kind": "backdrop",
       "format": "jpeg",
       "width": 1344,
       "height": 756,
       "footYRatio": 1
     },
-    "/assets/creatures/creature_battle_board.jpg": {
-      "path": "/assets/creatures/creature_battle_board.jpg",
+    "./assets/creatures/creature_battle_board.jpg": {
+      "path": "./assets/creatures/creature_battle_board.jpg",
       "kind": "backdrop",
       "format": "jpeg",
       "width": 1344,
       "height": 756,
       "footYRatio": 1
     },
-    "/assets/world/ow_taltoli_ghat.png": {
-      "path": "/assets/world/ow_taltoli_ghat.png",
+    "./assets/world/ow_taltoli_ghat.png": {
+      "path": "./assets/world/ow_taltoli_ghat.png",
       "kind": "backdrop",
       "format": "png-ct2",
       "width": 1344,
       "height": 756,
       "footYRatio": 1
     },
-    "/assets/world/ow_banshbon_trail.png": {
-      "path": "/assets/world/ow_banshbon_trail.png",
+    "./assets/world/ow_banshbon_trail.png": {
+      "path": "./assets/world/ow_banshbon_trail.png",
       "kind": "backdrop",
       "format": "png-ct2",
       "width": 1344,
       "height": 756,
       "footYRatio": 1
     },
-    "/assets/world/ow_lal_mati_shrine.png": {
-      "path": "/assets/world/ow_lal_mati_shrine.png",
+    "./assets/world/ow_lal_mati_shrine.png": {
+      "path": "./assets/world/ow_lal_mati_shrine.png",
       "kind": "backdrop",
       "format": "png-ct2",
       "width": 1344,
       "height": 756,
       "footYRatio": 1
     },
-    "/assets/world/arena_river_trail.png": {
-      "path": "/assets/world/arena_river_trail.png",
+    "./assets/world/arena_river_trail.png": {
+      "path": "./assets/world/arena_river_trail.png",
       "kind": "backdrop",
       "format": "png-ct2",
       "width": 1344,
       "height": 756,
       "footYRatio": 1
     },
-    "/assets/world/arena_terracotta_shrine.png": {
-      "path": "/assets/world/arena_terracotta_shrine.png",
+    "./assets/world/arena_terracotta_shrine.png": {
+      "path": "./assets/world/arena_terracotta_shrine.png",
       "kind": "backdrop",
       "format": "png-ct2",
       "width": 1344,
@@ -283,8 +283,8 @@
     }
   },
   "sprites": {
-    "/assets/heroes/warden_idle.png": {
-      "path": "/assets/heroes/warden_idle.png",
+    "./assets/heroes/warden_idle.png": {
+      "path": "./assets/heroes/warden_idle.png",
       "kind": "hero",
       "format": "png-rgba",
       "width": 459,
@@ -293,8 +293,8 @@
       "footYRatio": 0.9979,
       "canonicalFacing": "right"
     },
-    "/assets/heroes/warden_walk_1.png": {
-      "path": "/assets/heroes/warden_walk_1.png",
+    "./assets/heroes/warden_walk_1.png": {
+      "path": "./assets/heroes/warden_walk_1.png",
       "kind": "hero",
       "format": "png-rgba",
       "width": 472,
@@ -303,8 +303,8 @@
       "footYRatio": 0.9979,
       "canonicalFacing": "right"
     },
-    "/assets/heroes/warden_walk_2.png": {
-      "path": "/assets/heroes/warden_walk_2.png",
+    "./assets/heroes/warden_walk_2.png": {
+      "path": "./assets/heroes/warden_walk_2.png",
       "kind": "hero",
       "format": "png-rgba",
       "width": 470,
@@ -313,8 +313,8 @@
       "footYRatio": 0.9979,
       "canonicalFacing": "right"
     },
-    "/assets/creatures/agnipakhi_idle.png": {
-      "path": "/assets/creatures/agnipakhi_idle.png",
+    "./assets/creatures/agnipakhi_idle.png": {
+      "path": "./assets/creatures/agnipakhi_idle.png",
       "kind": "creature",
       "format": "png-rgba",
       "width": 865,
@@ -323,8 +323,8 @@
       "footYRatio": 0.9978,
       "canonicalFacing": "right"
     },
-    "/assets/creatures/agnipakhi_attack.png": {
-      "path": "/assets/creatures/agnipakhi_attack.png",
+    "./assets/creatures/agnipakhi_attack.png": {
+      "path": "./assets/creatures/agnipakhi_attack.png",
       "kind": "creature",
       "format": "png-rgba",
       "width": 934,
@@ -333,8 +333,8 @@
       "footYRatio": 0.9978,
       "canonicalFacing": "right"
     },
-    "/assets/creatures/jalshishu_idle.png": {
-      "path": "/assets/creatures/jalshishu_idle.png",
+    "./assets/creatures/jalshishu_idle.png": {
+      "path": "./assets/creatures/jalshishu_idle.png",
       "kind": "creature",
       "format": "png-rgba",
       "width": 910,
@@ -343,8 +343,8 @@
       "footYRatio": 0.9978,
       "canonicalFacing": "right"
     },
-    "/assets/creatures/jalshishu_attack.png": {
-      "path": "/assets/creatures/jalshishu_attack.png",
+    "./assets/creatures/jalshishu_attack.png": {
+      "path": "./assets/creatures/jalshishu_attack.png",
       "kind": "creature",
       "format": "png-rgba",
       "width": 940,
@@ -353,8 +353,8 @@
       "footYRatio": 0.9978,
       "canonicalFacing": "right"
     },
-    "/assets/creatures/baghshabok_idle.png": {
-      "path": "/assets/creatures/baghshabok_idle.png",
+    "./assets/creatures/baghshabok_idle.png": {
+      "path": "./assets/creatures/baghshabok_idle.png",
       "kind": "creature",
       "format": "png-rgba",
       "width": 834,
@@ -363,8 +363,8 @@
       "footYRatio": 0.9973,
       "canonicalFacing": "right"
     },
-    "/assets/creatures/baghshabok_attack.png": {
-      "path": "/assets/creatures/baghshabok_attack.png",
+    "./assets/creatures/baghshabok_attack.png": {
+      "path": "./assets/creatures/baghshabok_attack.png",
       "kind": "creature",
       "format": "png-rgba",
       "width": 927,
@@ -373,8 +373,8 @@
       "footYRatio": 0.9975,
       "canonicalFacing": "right"
     },
-    "/assets/creatures/jonakipoka_idle.png": {
-      "path": "/assets/creatures/jonakipoka_idle.png",
+    "./assets/creatures/jonakipoka_idle.png": {
+      "path": "./assets/creatures/jonakipoka_idle.png",
       "kind": "creature",
       "format": "png-rgba",
       "width": 900,
@@ -383,8 +383,8 @@
       "footYRatio": 0.9976,
       "canonicalFacing": "left"
     },
-    "/assets/creatures/jonakipoka_attack.png": {
-      "path": "/assets/creatures/jonakipoka_attack.png",
+    "./assets/creatures/jonakipoka_attack.png": {
+      "path": "./assets/creatures/jonakipoka_attack.png",
       "kind": "creature",
       "format": "png-rgba",
       "width": 951,
@@ -393,8 +393,8 @@
       "footYRatio": 0.9979,
       "canonicalFacing": "left"
     },
-    "/assets/creatures/pankakachhop_idle.png": {
-      "path": "/assets/creatures/pankakachhop_idle.png",
+    "./assets/creatures/pankakachhop_idle.png": {
+      "path": "./assets/creatures/pankakachhop_idle.png",
       "kind": "creature",
       "format": "png-rgba",
       "width": 916,
@@ -403,8 +403,8 @@
       "footYRatio": 0.9979,
       "canonicalFacing": "left"
     },
-    "/assets/creatures/nishichhaya_idle.png": {
-      "path": "/assets/creatures/nishichhaya_idle.png",
+    "./assets/creatures/nishichhaya_idle.png": {
+      "path": "./assets/creatures/nishichhaya_idle.png",
       "kind": "creature",
       "format": "png-rgba",
       "width": 861,
@@ -413,8 +413,8 @@
       "footYRatio": 0.9976,
       "canonicalFacing": "left"
     },
-    "/assets/creatures/kalkumbhir_idle.png": {
-      "path": "/assets/creatures/kalkumbhir_idle.png",
+    "./assets/creatures/kalkumbhir_idle.png": {
+      "path": "./assets/creatures/kalkumbhir_idle.png",
       "kind": "creature",
       "format": "png-rgba",
       "width": 969,
@@ -423,8 +423,8 @@
       "footYRatio": 0.9972,
       "canonicalFacing": "left"
     },
-    "/assets/creatures/kalkumbhir_attack.png": {
-      "path": "/assets/creatures/kalkumbhir_attack.png",
+    "./assets/creatures/kalkumbhir_attack.png": {
+      "path": "./assets/creatures/kalkumbhir_attack.png",
       "kind": "creature",
       "format": "png-rgba",
       "width": 969,
@@ -433,8 +433,8 @@
       "footYRatio": 0.9972,
       "canonicalFacing": "left"
     },
-    "/assets/world/prop_lantern.png": {
-      "path": "/assets/world/prop_lantern.png",
+    "./assets/world/prop_lantern.png": {
+      "path": "./assets/world/prop_lantern.png",
       "kind": "prop",
       "format": "png-rgba",
       "width": 308,
@@ -443,8 +443,8 @@
       "footYRatio": 0.9979,
       "canonicalFacing": "none"
     },
-    "/assets/world/prop_terracotta_pillar.png": {
-      "path": "/assets/world/prop_terracotta_pillar.png",
+    "./assets/world/prop_terracotta_pillar.png": {
+      "path": "./assets/world/prop_terracotta_pillar.png",
       "kind": "prop",
       "format": "png-rgba",
       "width": 437,
@@ -453,8 +453,8 @@
       "footYRatio": 0.9979,
       "canonicalFacing": "none"
     },
-    "/assets/world/prop_clay_pot.png": {
-      "path": "/assets/world/prop_clay_pot.png",
+    "./assets/world/prop_clay_pot.png": {
+      "path": "./assets/world/prop_clay_pot.png",
       "kind": "prop",
       "format": "png-rgba",
       "width": 510,
@@ -463,8 +463,8 @@
       "footYRatio": 0.9968,
       "canonicalFacing": "none"
     },
-    "/assets/world/prop_tall_reeds.png": {
-      "path": "/assets/world/prop_tall_reeds.png",
+    "./assets/world/prop_tall_reeds.png": {
+      "path": "./assets/world/prop_tall_reeds.png",
       "kind": "prop",
       "format": "png-rgba",
       "width": 851,
@@ -473,8 +473,8 @@
       "footYRatio": 0.9977,
       "canonicalFacing": "none"
     },
-    "/assets/world/prop_ward_stone.png": {
-      "path": "/assets/world/prop_ward_stone.png",
+    "./assets/world/prop_ward_stone.png": {
+      "path": "./assets/world/prop_ward_stone.png",
       "kind": "prop",
       "format": "png-rgba",
       "width": 493,
@@ -485,56 +485,56 @@
     }
   },
   "backdrops": {
-    "/assets/world/world_map_board.jpg": {
-      "path": "/assets/world/world_map_board.jpg",
+    "./assets/world/world_map_board.jpg": {
+      "path": "./assets/world/world_map_board.jpg",
       "kind": "backdrop",
       "format": "jpeg",
       "width": 1344,
       "height": 756,
       "footYRatio": 1
     },
-    "/assets/creatures/creature_battle_board.jpg": {
-      "path": "/assets/creatures/creature_battle_board.jpg",
+    "./assets/creatures/creature_battle_board.jpg": {
+      "path": "./assets/creatures/creature_battle_board.jpg",
       "kind": "backdrop",
       "format": "jpeg",
       "width": 1344,
       "height": 756,
       "footYRatio": 1
     },
-    "/assets/world/ow_taltoli_ghat.png": {
-      "path": "/assets/world/ow_taltoli_ghat.png",
+    "./assets/world/ow_taltoli_ghat.png": {
+      "path": "./assets/world/ow_taltoli_ghat.png",
       "kind": "backdrop",
       "format": "png-ct2",
       "width": 1344,
       "height": 756,
       "footYRatio": 1
     },
-    "/assets/world/ow_banshbon_trail.png": {
-      "path": "/assets/world/ow_banshbon_trail.png",
+    "./assets/world/ow_banshbon_trail.png": {
+      "path": "./assets/world/ow_banshbon_trail.png",
       "kind": "backdrop",
       "format": "png-ct2",
       "width": 1344,
       "height": 756,
       "footYRatio": 1
     },
-    "/assets/world/ow_lal_mati_shrine.png": {
-      "path": "/assets/world/ow_lal_mati_shrine.png",
+    "./assets/world/ow_lal_mati_shrine.png": {
+      "path": "./assets/world/ow_lal_mati_shrine.png",
       "kind": "backdrop",
       "format": "png-ct2",
       "width": 1344,
       "height": 756,
       "footYRatio": 1
     },
-    "/assets/world/arena_river_trail.png": {
-      "path": "/assets/world/arena_river_trail.png",
+    "./assets/world/arena_river_trail.png": {
+      "path": "./assets/world/arena_river_trail.png",
       "kind": "backdrop",
       "format": "png-ct2",
       "width": 1344,
       "height": 756,
       "footYRatio": 1
     },
-    "/assets/world/arena_terracotta_shrine.png": {
-      "path": "/assets/world/arena_terracotta_shrine.png",
+    "./assets/world/arena_terracotta_shrine.png": {
+      "path": "./assets/world/arena_terracotta_shrine.png",
       "kind": "backdrop",
       "format": "png-ct2",
       "width": 1344,

@@ -975,7 +975,7 @@ function runFullAssetVerification({ dryRun = false, allowPending = false } = {})
   // 1. Verify & tight-crop all 36 RGBA sprites & props
   for (const item of EXPECTED_RGBA_SPRITES) {
     const absPath = path.join(assetsRoot, item.relPath);
-    const webPath = `/assets/${item.relPath}`;
+    const webPath = `./assets/${item.relPath}`;
     try {
       const res = verifyAndTightCropRgbaSprite(absPath, { writeInPlace: !dryRun });
       const entry = {
@@ -1018,7 +1018,7 @@ function runFullAssetVerification({ dryRun = false, allowPending = false } = {})
   // 2. Verify all 7 backdrops (2 JPEGs + 5 PNGs)
   for (const bd of EXPECTED_BACKDROPS) {
     const absPath = path.join(assetsRoot, bd.relPath);
-    const webPath = `/assets/${bd.relPath}`;
+    const webPath = `./assets/${bd.relPath}`;
     try {
       let info;
       if (bd.format === 'jpeg') {

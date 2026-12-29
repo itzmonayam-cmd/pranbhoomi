@@ -58,6 +58,7 @@ declare global {
 }
 
 class PranbhoomiApp {
+  private mountEl: HTMLElement;
   private shellEl: HTMLElement;
   private canvas: HTMLCanvasElement;
   private ctx: CanvasRenderingContext2D;
@@ -81,6 +82,7 @@ class PranbhoomiApp {
   private nearbyInteractable: NearbyInteractable | null = null;
 
   private heldKeys = new Set<string>();
+  private touchAxes: { dx: number; dz: number } = { dx: 0, dz: 0 };
   private clickWalkTarget: { x: number; z: number; autoInteractPropId?: string } | null = null;
   private blockedExitCooldown = 0;
 
@@ -90,6 +92,7 @@ class PranbhoomiApp {
   private fpsAccumSec = 0;
 
   constructor(mountEl: HTMLElement) {
+    this.mountEl = mountEl;
     mountEl.innerHTML = '';
 
     this.shellEl = document.createElement('div');
@@ -135,6 +138,20 @@ class PranbhoomiApp {
       onOpenWorldMap: () => this.modals.openWorldMapModal(this.state),
       onOpenSave: () => this.modals.openSaveModal(this.state),
       onToggleMute: () => this.handleToggleMute(),
+      onTouchMoveChange: (dx, dz) => {
+        this.touchAxes = { dx, dz };
+        if (dx !== 0 || dz !== 0) {
+          this.clickWalkTarget = null;
+          this.overworldRenderer.clearClickTarget();
+        }
+      },
+      onTouchInteract: () => {
+        if (this.dialogueBox.isOpen()) {
+          this.dialogueBox.advance();
+        } else {
+          this.handleOverworldInteract();
+        }
+      },
     });
 
     this.battleHud = new BattleHud(this.uiLayer, {
@@ -234,16 +251,26 @@ class PranbhoomiApp {
   }
 
   private fitStageToViewport(): void {
+    const cs = window.getComputedStyle(this.mountEl);
+    const padLeft = parseFloat(cs.paddingLeft) || 0;
+    const padRight = parseFloat(cs.paddingRight) || 0;
+    const padTop = parseFloat(cs.paddingTop) || 0;
+    const padBottom = parseFloat(cs.paddingBottom) || 0;
+
+    const availW = Math.max(240, window.innerWidth - padLeft - padRight);
+    const availH = Math.max(160, window.innerHeight - padTop - padBottom);
+
     const scale = Math.min(
-      window.innerWidth / GAME_SPEC.logicalWidth,
-      window.innerHeight / GAME_SPEC.logicalHeight
+      availW / GAME_SPEC.logicalWidth,
+      availH / GAME_SPEC.logicalHeight
     );
-    this.shellEl.style.transform = `scale(${Math.max(0.25, Math.min(1.5, scale)).toFixed(4)})`;
+    this.shellEl.style.transform = `scale(${Math.max(0.2, Math.min(1.6, scale)).toFixed(4)})`;
   }
 
   private setMode(nextMode: AppMode): void {
     this.mode = nextMode;
     this.heldKeys.clear();
+    this.touchAxes = { dx: 0, dz: 0 };
     this.clickWalkTarget = null;
     this.overworldRenderer.clearClickTarget();
 
@@ -256,7 +283,8 @@ class PranbhoomiApp {
     } else if (nextMode === 'overworld') {
       soundEngine.setScene('overworld');
       this.nearbyInteractable = findNearbyInteractable(this.state);
-      this.overworldHud.update(this.state);
+      this.overworldHud.update(this.state, this.nearbyInteractable);
+      this.canvas.focus();
     } else if (nextMode === 'battle') {
       soundEngine.setScene(this.battle?.isBoss ? 'boss' : 'battle');
     }
@@ -481,10 +509,15 @@ class PranbhoomiApp {
   }
 
   private bindInputListeners(): void {
-    window.addEventListener('resize', () => {
+    const handleViewportChange = (): void => {
       this.configureCanvasDpr();
       this.fitStageToViewport();
-    });
+    };
+
+    window.addEventListener('resize', handleViewportChange);
+    window.addEventListener('orientationchange', handleViewportChange);
+    window.addEventListener('pranbhoomi:safe-insets', handleViewportChange);
+    window.visualViewport?.addEventListener('resize', handleViewportChange);
 
     window.addEventListener('keydown', (ev) => {
       // Allow typing inside Save JSON textarea without triggering hotkeys
@@ -501,6 +534,10 @@ class PranbhoomiApp {
       }
 
       if (code === 'Escape') {
+        if (this.dialogueBox.isOpen()) {
+          this.dialogueBox.advance();
+          return;
+        }
         if (this.modals.isOpen() && this.modals.getActiveKind() !== 'starter') {
           this.modals.close();
           return;
@@ -566,6 +603,7 @@ class PranbhoomiApp {
 
     window.addEventListener('blur', () => {
       this.heldKeys.clear();
+      this.overworldHud.resetDpad();
     });
 
     // Click / Tap-to-Walk & Tap-to-Interact in 2.5D Overworld
@@ -625,6 +663,11 @@ class PranbhoomiApp {
     if (this.heldKeys.has('KeyD') || this.heldKeys.has('ArrowRight')) dx += 1;
     if (this.heldKeys.has('KeyW') || this.heldKeys.has('ArrowUp')) dz -= 1;
     if (this.heldKeys.has('KeyS') || this.heldKeys.has('ArrowDown')) dz += 1;
+
+    if (dx === 0 && dz === 0 && (this.touchAxes.dx !== 0 || this.touchAxes.dz !== 0)) {
+      dx = this.touchAxes.dx;
+      dz = this.touchAxes.dz;
+    }
 
     if (dx === 0 && dz === 0 && this.clickWalkTarget) {
       const diffX = this.clickWalkTarget.x - this.state.player.x;
@@ -686,10 +729,12 @@ class PranbhoomiApp {
       } else if (stepRes.blockedExitMessageId && this.blockedExitCooldown <= 0) {
         this.blockedExitCooldown = 1.6;
         this.heldKeys.clear();
+        this.overworldHud.resetDpad();
         this.clickWalkTarget = null;
         this.dialogueBox.openById(stepRes.blockedExitMessageId);
       } else if (stepRes.triggeredEncounter) {
         this.heldKeys.clear();
+        this.overworldHud.resetDpad();
         this.clickWalkTarget = null;
         this.beginBattle({
           enemySpeciesId: stepRes.triggeredEncounter.speciesId,
@@ -702,7 +747,7 @@ class PranbhoomiApp {
       if (this.mode === 'overworld') {
         this.overworldRenderer.update(dt, this.state);
         this.overworldRenderer.render(this.ctx, this.state, this.nearbyInteractable);
-        this.overworldHud.update(this.state);
+        this.overworldHud.update(this.state, this.nearbyInteractable);
       }
     } else if (this.mode === 'battle' && this.battle) {
       this.battleRenderer.update(dt, this.battle);

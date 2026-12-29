@@ -19,6 +19,14 @@
   --sur-cyan: #4be4f2;
   --sur-gold: #f7c648;
   --boss-violet: #b65cff;
+  --android-safe-top: 0px;
+  --android-safe-right: 0px;
+  --android-safe-bottom: 0px;
+  --android-safe-left: 0px;
+  --safe-top: max(env(safe-area-inset-top, 0px), var(--android-safe-top, 0px));
+  --safe-right: max(env(safe-area-inset-right, 0px), var(--android-safe-right, 0px));
+  --safe-bottom: max(env(safe-area-inset-bottom, 0px), var(--android-safe-bottom, 0px));
+  --safe-left: max(env(safe-area-inset-left, 0px), var(--android-safe-left, 0px));
 }
 
 *,
@@ -26,6 +34,8 @@
 *::after {
   box-sizing: border-box;
   user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
 }
 
 html,
@@ -35,6 +45,8 @@ body {
   width: 100%;
   height: 100%;
   overflow: hidden;
+  touch-action: none;
+  overscroll-behavior: none;
   background: radial-gradient(circle at center, #1c1621 0%, #090a10 100%);
   color: var(--text-main);
   font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
@@ -43,17 +55,19 @@ body {
 #app {
   width: 100vw;
   height: 100vh;
+  padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
   display: flex;
   align-items: center;
   justify-content: center;
   overflow: hidden;
 }
 
-/* Fixed 1280x720 logical viewport scaled smoothly via CSS transform if screen differs */
+/* Fixed 1280x720 logical viewport scaled smoothly inside the notch-safe viewport */
 .pran-stage-shell {
   position: relative;
   width: 1280px;
   height: 720px;
+  flex-shrink: 0;
   background: #10131c;
   overflow: hidden;
   box-shadow: 0 20px 60px rgba(0, 0, 0, 0.8), 0 0 0 2px rgba(222, 176, 87, 0.35);
@@ -67,6 +81,7 @@ body {
   height: 720px;
   display: block;
   cursor: pointer;
+  touch-action: none;
 }
 
 .ui-layer {
@@ -80,8 +95,10 @@ body {
 .ui-layer button,
 .ui-layer .interactive,
 .ui-layer input,
-.ui-layer textarea {
+.ui-layer textarea,
+.ui-layer label {
   pointer-events: auto;
+  touch-action: manipulation;
 }
 
 .hidden {
@@ -104,21 +121,23 @@ body {
   letter-spacing: 0.02em;
 }
 
-/* Buttons */
+/* Thumb-Friendly Buttons */
 .pran-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 6px;
-  padding: 7px 14px;
-  border-radius: 8px;
+  min-height: 40px;
+  padding: 9px 16px;
+  border-radius: 9px;
   border: 1.5px solid var(--brass-gold);
   background: linear-gradient(180deg, #7c2f1e 0%, #521d13 100%);
   color: var(--alpona-cream);
   font-weight: 700;
-  font-size: 13px;
+  font-size: 13.5px;
   cursor: pointer;
-  transition: transform 0.1s ease, filter 0.12s ease, border-color 0.12s ease;
+  touch-action: manipulation;
+  transition: transform 0.08s ease, filter 0.12s ease, border-color 0.12s ease;
   box-shadow: 0 3px 10px rgba(0, 0, 0, 0.45);
 }
 
@@ -129,7 +148,8 @@ body {
 }
 
 .pran-btn:active:not(:disabled) {
-  transform: translateY(1px);
+  transform: scale(0.96);
+  filter: brightness(1.22);
 }
 
 .pran-btn:disabled {
@@ -666,18 +686,18 @@ body {
   color: #e0efff;
 }
 
-/* Bottom-Left Command Dock (4 Move Cards) */
+/* Bottom-Left Command Dock (4 Thumb-Friendly Move Cards) */
 .battle-moves-dock {
   position: absolute;
   left: 16px;
   bottom: 14px;
-  width: 780px;
-  height: 166px;
-  padding: 8px;
+  width: 786px;
+  height: 196px;
+  padding: 9px;
   display: grid;
   grid-template-columns: 1fr 1fr;
   grid-template-rows: 1fr 1fr;
-  gap: 8px;
+  gap: 9px;
   pointer-events: auto;
 }
 
@@ -686,14 +706,15 @@ body {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  padding: 7px 11px;
-  border-radius: 9px;
-  border: 1.5px solid rgba(222, 176, 87, 0.65);
+  padding: 9px 14px;
+  border-radius: 10px;
+  border: 2px solid rgba(222, 176, 87, 0.72);
   background: linear-gradient(160deg, rgba(35, 39, 56, 0.96) 0%, rgba(20, 23, 34, 0.98) 100%);
   color: var(--text-main);
   text-align: left;
   cursor: pointer;
-  transition: transform 0.1s ease, border-color 0.12s ease, filter 0.12s ease;
+  touch-action: manipulation;
+  transition: transform 0.08s ease, border-color 0.12s ease, filter 0.12s ease;
   overflow: hidden;
 }
 
@@ -701,6 +722,12 @@ body {
   border-color: var(--brass-bright);
   filter: brightness(1.12);
   transform: translateY(-1px);
+}
+
+.move-card:active:not(:disabled) {
+  transform: scale(0.975);
+  border-color: #ffffff;
+  filter: brightness(1.22);
 }
 
 .move-card:disabled {
@@ -713,19 +740,19 @@ body {
   left: 0;
   top: 0;
   bottom: 0;
-  width: 6px;
+  width: 7px;
 }
 
 .move-card-top {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 6px;
-  padding-left: 4px;
+  gap: 8px;
+  padding-left: 5px;
 }
 
 .move-name {
-  font-size: 14px;
+  font-size: 16px;
   font-weight: 800;
   color: #fff6e4;
 }
@@ -733,27 +760,27 @@ body {
 .move-badges {
   display: flex;
   align-items: center;
-  gap: 5px;
+  gap: 6px;
 }
 
 .type-pill {
   display: inline-flex;
   align-items: center;
-  gap: 3px;
-  padding: 1px 7px;
+  gap: 4px;
+  padding: 2px 9px;
   border-radius: 999px;
-  font-size: 10.5px;
+  font-size: 11.5px;
   font-weight: 800;
   color: #fff;
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
 }
 
 .cat-tag {
-  padding: 1px 6px;
-  border-radius: 4px;
-  font-size: 10px;
+  padding: 2px 7px;
+  border-radius: 5px;
+  font-size: 11px;
   font-weight: 800;
-  background: rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.14);
   color: var(--brass-bright);
 }
 
@@ -761,20 +788,20 @@ body {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 6px;
-  padding-left: 4px;
-  font-size: 11.5px;
+  gap: 8px;
+  padding-left: 5px;
+  font-size: 12.5px;
 }
 
 .move-meta {
   color: var(--text-muted);
-  font-weight: 600;
+  font-weight: 700;
 }
 
 .eff-pill {
-  padding: 1px 7px;
+  padding: 2px 9px;
   border-radius: 999px;
-  font-size: 10.5px;
+  font-size: 11.5px;
   font-weight: 800;
 }
 
@@ -796,17 +823,17 @@ body {
   color: #dcd6c8;
 }
 
-/* Bottom-Right Tactical Dock (3 Action Cards) */
+/* Bottom-Right Tactical Dock (3 Thumb-Friendly Action Cards) */
 .battle-actions-dock {
   position: absolute;
   right: 16px;
   bottom: 14px;
-  width: 452px;
-  height: 166px;
-  padding: 8px;
+  width: 446px;
+  height: 196px;
+  padding: 9px;
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: 8px;
+  gap: 9px;
   pointer-events: auto;
 }
 
@@ -815,15 +842,16 @@ body {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 5px;
-  padding: 10px 8px;
-  border-radius: 9px;
-  border: 1.5px solid rgba(222, 176, 87, 0.7);
+  gap: 6px;
+  padding: 12px 8px;
+  border-radius: 10px;
+  border: 2px solid rgba(222, 176, 87, 0.72);
   background: linear-gradient(175deg, #642619 0%, #361510 100%);
   color: var(--alpona-cream);
   cursor: pointer;
+  touch-action: manipulation;
   text-align: center;
-  transition: transform 0.1s ease, filter 0.12s ease, border-color 0.12s ease;
+  transition: transform 0.08s ease, filter 0.12s ease, border-color 0.12s ease;
 }
 
 .tactical-card.bag-card {
@@ -840,23 +868,28 @@ body {
   transform: translateY(-2px);
 }
 
+.tactical-card:active:not(:disabled) {
+  transform: scale(0.96);
+  filter: brightness(1.24);
+}
+
 .tactical-card:disabled {
   opacity: 0.5;
   cursor: not-allowed;
 }
 
 .tactical-icon {
-  font-size: 24px;
+  font-size: 28px;
 }
 
 .tactical-title {
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 800;
   color: #fff6e4;
 }
 
 .tactical-sub {
-  font-size: 10.5px;
+  font-size: 11.5px;
   color: var(--text-muted);
   line-height: 1.25;
 }
@@ -864,9 +897,9 @@ body {
 /* Check Record Slide-Over Combat Log */
 .record-drawer {
   position: absolute;
-  top: 54px;
+  top: 56px;
   right: 16px;
-  bottom: 190px;
+  bottom: 220px;
   width: 416px;
   z-index: 48;
   display: flex;
@@ -1088,4 +1121,139 @@ body {
   border-radius: 9px;
   background: rgba(15, 18, 28, 0.88);
   border: 1.5px solid rgba(222, 176, 87, 0.48);
+}
+
+/* ==========================================================================
+   MOBILE LANDSCAPE THUMB D-PAD & INTERACT CONTROLS
+   ========================================================================== */
+.ow-touch-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 42;
+}
+
+.touch-dpad {
+  position: absolute;
+  left: 24px;
+  bottom: 36px;
+  width: 198px;
+  height: 198px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(20, 22, 34, 0.72) 0%, rgba(12, 14, 22, 0.42) 72%);
+  border: 2px solid rgba(222, 176, 87, 0.42);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
+  pointer-events: auto;
+  touch-action: none;
+}
+
+.dpad-btn {
+  position: absolute;
+  width: 64px;
+  height: 64px;
+  border-radius: 14px;
+  border: 2px solid rgba(222, 176, 87, 0.75);
+  background: linear-gradient(180deg, rgba(94, 34, 22, 0.88) 0%, rgba(48, 18, 12, 0.92) 100%);
+  color: var(--brass-bright);
+  font-size: 22px;
+  font-weight: 900;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+  transition: transform 0.06s ease, background 0.08s ease, border-color 0.08s ease;
+}
+
+.dpad-btn.active {
+  background: linear-gradient(180deg, #e5a93c 0%, #a96d17 100%);
+  color: #1c1008;
+  border-color: #ffffff;
+  transform: scale(0.94);
+  box-shadow: 0 0 14px rgba(247, 198, 72, 0.8);
+}
+
+.dpad-up {
+  top: 6px;
+  left: 67px;
+}
+
+.dpad-down {
+  bottom: 6px;
+  left: 67px;
+}
+
+.dpad-left {
+  left: 6px;
+  top: 67px;
+}
+
+.dpad-right {
+  right: 6px;
+  top: 67px;
+}
+
+.dpad-center {
+  position: absolute;
+  left: 77px;
+  top: 77px;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(222, 176, 87, 0.45);
+  background: rgba(16, 18, 28, 0.7);
+  pointer-events: none;
+}
+
+.touch-action-cluster {
+  position: absolute;
+  right: 28px;
+  bottom: 42px;
+  display: flex;
+  align-items: flex-end;
+  gap: 14px;
+  pointer-events: auto;
+}
+
+.touch-interact-btn {
+  width: 108px;
+  height: 108px;
+  border-radius: 50%;
+  border: 2.5px solid rgba(222, 176, 87, 0.72);
+  background: radial-gradient(circle at 35% 30%, rgba(126, 48, 30, 0.92), rgba(54, 19, 13, 0.96));
+  color: var(--alpona-cream);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 8px;
+  cursor: pointer;
+  touch-action: manipulation;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.65);
+  transition: transform 0.08s ease, filter 0.12s ease, box-shadow 0.15s ease;
+}
+
+.touch-interact-btn.ready {
+  border-color: #fff4b8;
+  background: radial-gradient(circle at 35% 30%, #f0b342, #9e5d10);
+  color: #1c1006;
+  animation: surPulse 1.2s infinite ease-in-out;
+}
+
+.touch-interact-btn:active {
+  transform: scale(0.93);
+  filter: brightness(1.18);
+}
+
+.touch-interact-icon {
+  font-size: 28px;
+  line-height: 1;
+}
+
+.touch-interact-label {
+  font-size: 12px;
+  font-weight: 800;
+  text-align: center;
+  line-height: 1.15;
 }

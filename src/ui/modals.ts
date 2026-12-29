@@ -38,7 +38,7 @@ export class TitleScreen {
     this.el = document.createElement('div');
     this.el.className = 'title-screen';
     this.el.setAttribute('data-testid', 'title-screen');
-    this.el.style.backgroundImage = `url('/assets/world/ow_taltoli_ghat.png')`;
+    this.el.style.backgroundImage = `url('./assets/world/ow_taltoli_ghat.png')`;
 
     const t = STORY_DATA.title;
     this.el.innerHTML = `
@@ -583,7 +583,7 @@ export class ModalManager {
     this.bodyEl.innerHTML = `
       <div style="text-align:center;">
         <img
-          src="/assets/world/world_map_board.jpg"
+          src="./assets/world/world_map_board.jpg"
           alt="Meghbhoomi Test Region Map"
           style="max-width:100%; max-height:520px; border-radius:10px; border:2px solid var(--brass-gold); box-shadow:0 10px 28px rgba(0,0,0,0.65);"
         />

@@ -583,12 +583,12 @@ export class OverworldRenderer {
     const depthScale = getDepthScaleForZ(footZ, zoneId);
 
     // Choose walk cycle frame (warden canonically faces RIGHT)
-    let spritePath = '/assets/heroes/warden_idle.png';
+    let spritePath = './assets/heroes/warden_idle.png';
     let bobY = Math.sin(this.totalTime * 2.8) * 1.2;
     if (state.player.moving) {
       const stepPhase = Math.floor(this.walkAnimTime) % 4;
-      if (stepPhase === 0) spritePath = '/assets/heroes/warden_walk_1.png';
-      else if (stepPhase === 2) spritePath = '/assets/heroes/warden_walk_2.png';
+      if (stepPhase === 0) spritePath = './assets/heroes/warden_walk_1.png';
+      else if (stepPhase === 2) spritePath = './assets/heroes/warden_walk_2.png';
       bobY = -Math.abs(Math.sin(this.walkAnimTime * Math.PI * 0.5)) * 3.2;
     }
 

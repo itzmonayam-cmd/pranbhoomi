@@ -25,56 +25,57 @@ const DEFAULT_BACKDROP_METRICS: AssetMetrics = {
 };
 
 export const ALL_ASSET_PATHS: string[] = [
-  '/assets/heroes/warden_idle.png',
-  '/assets/heroes/warden_walk_1.png',
-  '/assets/heroes/warden_walk_2.png',
-  '/assets/creatures/agnipakhi_idle.png',
-  '/assets/creatures/agnipakhi_attack.png',
-  '/assets/creatures/agnipakhi_hit.png',
-  '/assets/creatures/agnipakhi_faint.png',
-  '/assets/creatures/jalshishu_idle.png',
-  '/assets/creatures/jalshishu_attack.png',
-  '/assets/creatures/jalshishu_hit.png',
-  '/assets/creatures/jalshishu_faint.png',
-  '/assets/creatures/baghshabok_idle.png',
-  '/assets/creatures/baghshabok_attack.png',
-  '/assets/creatures/baghshabok_hit.png',
-  '/assets/creatures/baghshabok_faint.png',
-  '/assets/creatures/jonakipoka_idle.png',
-  '/assets/creatures/jonakipoka_attack.png',
-  '/assets/creatures/jonakipoka_hit.png',
-  '/assets/creatures/jonakipoka_faint.png',
-  '/assets/creatures/pankakachhop_idle.png',
-  '/assets/creatures/pankakachhop_attack.png',
-  '/assets/creatures/pankakachhop_hit.png',
-  '/assets/creatures/pankakachhop_faint.png',
-  '/assets/creatures/nishichhaya_idle.png',
-  '/assets/creatures/nishichhaya_attack.png',
-  '/assets/creatures/nishichhaya_hit.png',
-  '/assets/creatures/nishichhaya_faint.png',
-  '/assets/creatures/kalkumbhir_idle.png',
-  '/assets/creatures/kalkumbhir_attack.png',
-  '/assets/creatures/kalkumbhir_hit.png',
-  '/assets/creatures/kalkumbhir_faint.png',
-  '/assets/world/ow_taltoli_ghat.png',
-  '/assets/world/ow_banshbon_trail.png',
-  '/assets/world/ow_lal_mati_shrine.png',
-  '/assets/world/arena_river_trail.png',
-  '/assets/world/arena_terracotta_shrine.png',
-  '/assets/world/prop_lantern.png',
-  '/assets/world/prop_terracotta_pillar.png',
-  '/assets/world/prop_clay_pot.png',
-  '/assets/world/prop_tall_reeds.png',
-  '/assets/world/prop_ward_stone.png',
-  '/assets/world/world_map_board.jpg',
+  './assets/heroes/warden_idle.png',
+  './assets/heroes/warden_walk_1.png',
+  './assets/heroes/warden_walk_2.png',
+  './assets/creatures/agnipakhi_idle.png',
+  './assets/creatures/agnipakhi_attack.png',
+  './assets/creatures/agnipakhi_hit.png',
+  './assets/creatures/agnipakhi_faint.png',
+  './assets/creatures/jalshishu_idle.png',
+  './assets/creatures/jalshishu_attack.png',
+  './assets/creatures/jalshishu_hit.png',
+  './assets/creatures/jalshishu_faint.png',
+  './assets/creatures/baghshabok_idle.png',
+  './assets/creatures/baghshabok_attack.png',
+  './assets/creatures/baghshabok_hit.png',
+  './assets/creatures/baghshabok_faint.png',
+  './assets/creatures/jonakipoka_idle.png',
+  './assets/creatures/jonakipoka_attack.png',
+  './assets/creatures/jonakipoka_hit.png',
+  './assets/creatures/jonakipoka_faint.png',
+  './assets/creatures/pankakachhop_idle.png',
+  './assets/creatures/pankakachhop_attack.png',
+  './assets/creatures/pankakachhop_hit.png',
+  './assets/creatures/pankakachhop_faint.png',
+  './assets/creatures/nishichhaya_idle.png',
+  './assets/creatures/nishichhaya_attack.png',
+  './assets/creatures/nishichhaya_hit.png',
+  './assets/creatures/nishichhaya_faint.png',
+  './assets/creatures/kalkumbhir_idle.png',
+  './assets/creatures/kalkumbhir_attack.png',
+  './assets/creatures/kalkumbhir_hit.png',
+  './assets/creatures/kalkumbhir_faint.png',
+  './assets/world/ow_taltoli_ghat.png',
+  './assets/world/ow_banshbon_trail.png',
+  './assets/world/ow_lal_mati_shrine.png',
+  './assets/world/arena_river_trail.png',
+  './assets/world/arena_terracotta_shrine.png',
+  './assets/world/prop_lantern.png',
+  './assets/world/prop_terracotta_pillar.png',
+  './assets/world/prop_clay_pot.png',
+  './assets/world/prop_tall_reeds.png',
+  './assets/world/prop_ward_stone.png',
+  './assets/world/world_map_board.jpg',
 ];
 
 function normalizeKey(rawPath: string): string {
-  const clean = rawPath.split('?')[0].replace(/\\/g, '/').trim();
-  if (clean.startsWith('/public/')) return clean.slice('/public'.length);
-  if (clean.startsWith('public/')) return '/' + clean.slice('public/'.length);
-  if (!clean.startsWith('/')) return '/' + clean;
-  return clean;
+  let clean = rawPath.split('?')[0].replace(/\\/g, '/').trim();
+  if (clean.startsWith('./')) clean = clean.slice(2);
+  if (clean.startsWith('/public/')) clean = clean.slice('/public/'.length);
+  else if (clean.startsWith('public/')) clean = clean.slice('public/'.length);
+  else if (clean.startsWith('/')) clean = clean.slice(1);
+  return './' + clean;
 }
 
 function getIdleSiblingPath(normPath: string): string | null {
@@ -136,15 +137,24 @@ export class AssetLoader {
 
   public async loadManifest(): Promise<void> {
     try {
-      const res = await fetch('/assets/manifest.json', { cache: 'no-cache' });
-      if (!res.ok) return;
-      const data: unknown = await res.json();
-      this.ingestManifestObject(data);
-      if (this.presentInManifest.size > 0 || this.pendingQuotaSet.size > 0) {
-        this.manifestLoaded = true;
+      const res = await fetch('./assets/manifest.json', { cache: 'no-cache' });
+      if (res.ok) {
+        const data: unknown = await res.json();
+        this.ingestManifestObject(data);
       }
     } catch {
-      // Manifest not present yet
+      // Fallback to bundled manifest for file:// WebViews where fetch() is restricted
+    }
+    if (this.presentInManifest.size === 0 && this.pendingQuotaSet.size === 0) {
+      try {
+        const bundled = await import('../../manifest.json');
+        this.ingestManifestObject(bundled.default ?? bundled);
+      } catch {
+        // Ignore if absent
+      }
+    }
+    if (this.presentInManifest.size > 0 || this.pendingQuotaSet.size > 0) {
+      this.manifestLoaded = true;
     }
   }
 
