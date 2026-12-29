@@ -1,7 +1,9 @@
 // Angled 2.5D Battle Stage & Sequenced Turn-Event Animator
-// Renders 16:9 arena backdrop, Two-Layer AO contact shadows, canonical-facing flip,
-// Sur-Awaken golden Alpona aura + ink-flash, all 16 move VFX recipes, 60-90ms hitstop,
-// <= 6px directional screen shake, Pran-Kosh capture suspense shakes, and floating combat numbers.
+// Optimizations:
+// - Pre-renders static 16:9 arena backdrop + Alpona fighting pads onto an opaque offscreen stage canvas.
+// - Uses pre-scaled sprite surfaces & pre-baked hit-flash silhouettes (100% eliminates software ctx.filter!).
+// - Uses pre-baked radial glow stamps (zero per-frame createRadialGradient calls).
+// - Fixed-size object pool for floating combat popups and batched single-path weather particles.
 
 import {
   GAME_SPEC,
@@ -12,7 +14,7 @@ import {
   type SpeciesId,
 } from '../sim';
 import { soundEngine } from '../audio/soundEngine';
-import { assetLoader } from './assetLoader';
+import { assetLoader, type DrawableAsset } from './assetLoader';
 import { OverworldRenderer } from './overworldRenderer';
 import {
   drawPranKoshCapture,
@@ -25,6 +27,7 @@ import {
 type PoseName = 'idle' | 'attack' | 'hit' | 'faint';
 
 interface FloatingPopup {
+  active: boolean;
   x: number;
   y: number;
   vy: number;
@@ -53,6 +56,8 @@ interface ActiveAnimStep {
 
 const PLAYER_ANCHOR: VfxPoint = { x: 356, y: 472 };
 const ENEMY_ANCHOR: VfxPoint = { x: 924, y: 344 };
+const MAX_POPUP_POOL = 12;
+const STAGE_OVERSCAN_PX = 8;
 
 export class BattleRenderer {
   private totalTime = 0;
@@ -85,8 +90,34 @@ export class BattleRenderer {
 
   private queue: ActiveAnimStep[] = [];
   private activeStep: ActiveAnimStep | null = null;
-  private popups: FloatingPopup[] = [];
+  private readonly popupPool: FloatingPopup[];
+  private popupCursor = 0;
   private onQueueComplete: (() => void) | null = null;
+
+  // Offscreen static arena + stage-pad cache (overscanned by +8px on each edge for screen shake)
+  private stageCacheCanvas: HTMLCanvasElement | null = null;
+  private stageCacheCtx: CanvasRenderingContext2D | null = null;
+  private cachedArenaKey = '';
+  private cachedArenaAsset: DrawableAsset | null = null;
+
+  private readonly playerCenterOut: VfxPoint = { x: PLAYER_ANCHOR.x, y: PLAYER_ANCHOR.y - 80 };
+  private readonly enemyCenterOut: VfxPoint = { x: ENEMY_ANCHOR.x, y: ENEMY_ANCHOR.y - 80 };
+  private readonly displayHpOut = { playerHp: 0, enemyHp: 0 };
+
+  constructor() {
+    this.popupPool = Array.from({ length: MAX_POPUP_POOL }, () => ({
+      active: false,
+      x: 0,
+      y: 0,
+      vy: -44,
+      text: '',
+      subtext: undefined,
+      color: '#fff2d2',
+      scale: 1,
+      life: 0,
+      maxLife: 1.05,
+    }));
+  }
 
   public setSpeed(mult: 1 | 2): void {
     this.speedMultiplier = mult;
@@ -126,9 +157,11 @@ export class BattleRenderer {
       this.playerFainted = activePlayer ? activePlayer.currentHp <= 0 : false;
       this.enemyFainted = battle.enemy.currentHp <= 0;
       this.enemyCaptureHide = 0;
-      this.queue = [];
+      this.queue.length = 0;
       this.activeStep = null;
-      this.popups = [];
+      for (let i = 0; i < MAX_POPUP_POOL; i++) {
+        this.popupPool[i].active = false;
+      }
     }
   }
 
@@ -139,10 +172,9 @@ export class BattleRenderer {
       this.displayPlayerHp = p ? p.currentHp : 0;
       this.displayEnemyHp = battle.enemy.currentHp;
     }
-    return {
-      playerHp: Math.max(0, Math.round(this.displayPlayerHp)),
-      enemyHp: Math.max(0, Math.round(this.displayEnemyHp)),
-    };
+    this.displayHpOut.playerHp = Math.max(0, Math.round(this.displayPlayerHp));
+    this.displayHpOut.enemyHp = Math.max(0, Math.round(this.displayEnemyHp));
+    return this.displayHpOut;
   }
 
   public enqueueTurnEvents(
@@ -165,7 +197,6 @@ export class BattleRenderer {
           duration: 0.58,
         });
       } else if (ev.type === 'move_used') {
-        // Pair immediately following damage event if present for synchronized midpoint hitstop!
         let pairedDamage: Extract<BattleTurnEvent, { type: 'damage' }> | undefined;
         if (i + 1 < events.length && events[i + 1].type === 'damage') {
           pairedDamage = events[i + 1] as Extract<BattleTurnEvent, { type: 'damage' }>;
@@ -180,7 +211,6 @@ export class BattleRenderer {
           duration: 0.72,
           pendingDamageEvent: pairedDamage,
         });
-        // Trigger elemental synth when move starts
         soundEngine.playMoveSynth(
           ev.elementType,
           pairedDamage ? pairedDamage.effectiveness : 'neutral'
@@ -314,11 +344,9 @@ export class BattleRenderer {
       if (ev.remainingHp <= 0) this.enemyFainted = true;
     }
 
-    // Impact hitstop (60-90 ms from move definition)
     const hitstopMs = Math.max(60, Math.min(95, ev.hitstopMs || GAME_SPEC.battle.hitstopMsDefault));
     this.hitstopRemainingSec = hitstopMs / 1000;
 
-    // Directional screen shake strictly capped <= 6 px!
     const rawMag = ev.isCrit || ev.effectiveness === 'super' ? 6 : 4.5;
     this.shakeMagnitude = Math.min(GAME_SPEC.battle.shakeCapPx, rawMag);
     this.shakeTimer = this.shakeDuration;
@@ -350,17 +378,18 @@ export class BattleRenderer {
     color: string,
     scale: number
   ): void {
-    this.popups.push({
-      x,
-      y,
-      vy: -44,
-      text,
-      subtext,
-      color,
-      scale,
-      life: 0,
-      maxLife: 1.05,
-    });
+    const slot = this.popupPool[this.popupCursor];
+    this.popupCursor = (this.popupCursor + 1) % MAX_POPUP_POOL;
+    slot.active = true;
+    slot.x = x;
+    slot.y = y;
+    slot.vy = -44;
+    slot.text = text;
+    slot.subtext = subtext;
+    slot.color = color;
+    slot.scale = scale;
+    slot.life = 0;
+    slot.maxLife = 1.05;
   }
 
   public update(dt: number, battle: BattleState): void {
@@ -369,7 +398,6 @@ export class BattleRenderer {
 
     const clampedDt = Math.min(GAME_SPEC.maxDt, Math.max(0, dt)) * this.speedMultiplier;
 
-    // 60-90 ms impact hitstop freezes combat frame cleanly for tactile weight!
     if (this.hitstopRemainingSec > 0) {
       this.hitstopRemainingSec = Math.max(0, this.hitstopRemainingSec - clampedDt);
       return;
@@ -397,7 +425,6 @@ export class BattleRenderer {
       }
     }
 
-    // Advance active animation step
     if (this.activeStep) {
       this.activeStep.elapsed += clampedDt;
       const progress = Math.min(1, this.activeStep.elapsed / this.activeStep.duration);
@@ -452,16 +479,50 @@ export class BattleRenderer {
       }
     }
 
-    // Update floating damage/status popups
-    for (let i = this.popups.length - 1; i >= 0; i--) {
-      const p = this.popups[i];
+    for (let i = 0; i < MAX_POPUP_POOL; i++) {
+      const p = this.popupPool[i];
+      if (!p.active) continue;
       p.life += clampedDt;
+      if (p.life >= p.maxLife) {
+        p.active = false;
+        continue;
+      }
       p.y += p.vy * clampedDt;
       p.vy *= 0.94;
-      if (p.life >= p.maxLife) {
-        this.popups.splice(i, 1);
-      }
     }
+  }
+
+  private ensureStageCache(battle: BattleState, W: number, H: number): void {
+    const arenaImg = assetLoader.getAsset(battle.arenaBackdrop);
+    const key = `${battle.arenaBackdrop}|${battle.isBoss ? 'boss' : 'wild'}`;
+    if (this.stageCacheCanvas && this.cachedArenaKey === key && this.cachedArenaAsset === arenaImg) {
+      return;
+    }
+
+    const pad = STAGE_OVERSCAN_PX;
+    if (!this.stageCacheCanvas) {
+      this.stageCacheCanvas = document.createElement('canvas');
+      this.stageCacheCanvas.width = W + pad * 2;
+      this.stageCacheCanvas.height = H + pad * 2;
+      this.stageCacheCtx = this.stageCacheCanvas.getContext('2d', { alpha: false });
+    }
+    if (!this.stageCacheCtx) return;
+
+    this.cachedArenaKey = key;
+    this.cachedArenaAsset = arenaImg;
+
+    const sCtx = this.stageCacheCtx;
+    sCtx.drawImage(arenaImg, 0, 0, W + pad * 2, H + pad * 2);
+
+    this.drawStagePad(sCtx, PLAYER_ANCHOR.x + pad, PLAYER_ANCHOR.y + pad, 128, 44, false);
+    this.drawStagePad(
+      sCtx,
+      ENEMY_ANCHOR.x + pad,
+      ENEMY_ANCHOR.y + pad,
+      battle.isBoss ? 152 : 116,
+      battle.isBoss ? 52 : 40,
+      battle.isBoss
+    );
   }
 
   public render(ctx: CanvasRenderingContext2D, battle: BattleState): void {
@@ -469,7 +530,6 @@ export class BattleRenderer {
     const W = GAME_SPEC.logicalWidth;
     const H = GAME_SPEC.logicalHeight;
 
-    // Directional screen shake strictly capped <= 6 px
     let shakeX = 0;
     let shakeY = 0;
     if (this.shakeTimer > 0) {
@@ -480,19 +540,17 @@ export class BattleRenderer {
       shakeY = Math.max(-cap, Math.min(cap, Math.round(this.shakeDirY * this.shakeMagnitude * decay * osc)));
     }
 
+    this.ensureStageCache(battle, W, H);
+
     ctx.save();
-    ctx.clearRect(0, 0, W, H);
     ctx.translate(shakeX, shakeY);
 
-    // 1. 16:9 Arena Backdrop (slight 8px overscan so <= 6px screen shake never exposes black border!)
-    const arenaImg = assetLoader.getAsset(battle.arenaBackdrop);
-    ctx.drawImage(arenaImg, -8, -8, W + 16, H + 16);
+    // 1. Single opaque blit of pre-rendered Arena Backdrop + Grounded Alpona Stage Pads
+    if (this.stageCacheCanvas) {
+      ctx.drawImage(this.stageCacheCanvas, -STAGE_OVERSCAN_PX, -STAGE_OVERSCAN_PX);
+    }
 
-    // 2. Subtle Grounded Alpona Fighting Pads at Player (bottom-left) & Enemy (upper-right)
-    this.drawStagePad(ctx, PLAYER_ANCHOR.x, PLAYER_ANCHOR.y, 128, 44, false);
-    this.drawStagePad(ctx, ENEMY_ANCHOR.x, ENEMY_ANCHOR.y, battle.isBoss ? 152 : 116, battle.isBoss ? 52 : 40, battle.isBoss);
-
-    // 3. Golden Sur-Awaken Alpona Aura beneath player Pranjib when Sur = 100% or armed!
+    // 2. Golden Sur-Awaken Alpona Aura beneath player Pranjib when Sur = 100% or armed
     if (battle.surGauge >= GAME_SPEC.battle.surMax || battle.surAwakenArmed) {
       drawSurAwakenFloorAura(
         ctx,
@@ -503,7 +561,7 @@ export class BattleRenderer {
       );
     }
 
-    // 4. Enemy Pranjib (upper-right midground, facing lower-left)
+    // 3. Enemy Pranjib (upper-right midground, facing lower-left)
     let captureHide = this.enemyCaptureHide;
     if (this.activeStep?.kind === 'capture') {
       const p = Math.min(1, this.activeStep.elapsed / this.activeStep.duration);
@@ -513,7 +571,7 @@ export class BattleRenderer {
       captureHide = 1;
     }
 
-    const enemyCenter = this.drawCombatant(
+    this.drawCombatant(
       ctx,
       battle.enemy.speciesId,
       'enemy',
@@ -523,27 +581,32 @@ export class BattleRenderer {
       this.enemyHitFlash,
       this.enemyFainted || battle.enemy.currentHp <= 0,
       1 - captureHide,
-      battle.isBoss
+      battle.isBoss,
+      this.enemyCenterOut
     );
 
-    // 5. Player Pranjib (bottom-left foreground, facing upper-right)
+    // 4. Player Pranjib (bottom-left foreground, facing upper-right)
     const activePlayer = battle.playerParty[battle.activePlayerIndex];
-    const playerCenter = activePlayer
-      ? this.drawCombatant(
-          ctx,
-          activePlayer.speciesId,
-          'player',
-          PLAYER_ANCHOR,
-          this.playerPose,
-          this.playerLunge,
-          this.playerHitFlash,
-          this.playerFainted || activePlayer.currentHp <= 0,
-          1,
-          false
-        )
-      : { x: PLAYER_ANCHOR.x, y: PLAYER_ANCHOR.y - 80 };
+    if (activePlayer) {
+      this.drawCombatant(
+        ctx,
+        activePlayer.speciesId,
+        'player',
+        PLAYER_ANCHOR,
+        this.playerPose,
+        this.playerLunge,
+        this.playerHitFlash,
+        this.playerFainted || activePlayer.currentHp <= 0,
+        1,
+        false,
+        this.playerCenterOut
+      );
+    } else {
+      this.playerCenterOut.x = PLAYER_ANCHOR.x;
+      this.playerCenterOut.y = PLAYER_ANCHOR.y - 80;
+    }
 
-    // 6. Active Move VFX / Pran-Kosh Capture / Sur-Awaken Ink-Flash Overlay
+    // 5. Active Move VFX / Pran-Kosh Capture / Sur-Awaken Ink-Flash Overlay
     if (this.activeStep) {
       const progress = Math.min(1, this.activeStep.elapsed / this.activeStep.duration);
       if (this.activeStep.kind === 'move_vfx' && this.activeStep.vfxId) {
@@ -552,9 +615,9 @@ export class BattleRenderer {
           ctx,
           width: W,
           height: H,
-          attacker: isPlayerAttacker ? playerCenter : enemyCenter,
+          attacker: isPlayerAttacker ? this.playerCenterOut : this.enemyCenterOut,
           attackerFoot: isPlayerAttacker ? PLAYER_ANCHOR : ENEMY_ANCHOR,
-          target: isPlayerAttacker ? enemyCenter : playerCenter,
+          target: isPlayerAttacker ? this.enemyCenterOut : this.playerCenterOut,
           targetFoot: isPlayerAttacker ? ENEMY_ANCHOR : PLAYER_ANCHOR,
           progress,
           timeSec: this.totalTime,
@@ -574,10 +637,10 @@ export class BattleRenderer {
       }
     }
 
-    // 7. Arena Atmospheric Particles (fireflies or shrine storm embers)
+    // 6. Batched Arena Atmospheric Particles
     this.drawArenaAtmosphere(ctx, battle.isBoss, W, H);
 
-    // 8. Crisp Floating Damage / Heal / Crit / Effectiveness Numbers
+    // 7. Pooled Floating Damage / Heal / Crit / Effectiveness Numbers
     this.drawPopups(ctx);
 
     ctx.restore();
@@ -615,34 +678,30 @@ export class BattleRenderer {
     hitFlash: number,
     fainted: boolean,
     alphaScale: number,
-    isBoss: boolean
-  ): VfxPoint {
+    isBoss: boolean,
+    outCenter: VfxPoint
+  ): void {
     const species = SPECIES_DATA[speciesId];
     const spritePath = species.sprites[fainted ? 'faint' : pose];
-    const asset = assetLoader.getAsset(spritePath);
     const metrics = assetLoader.getMetrics(spritePath);
 
-    // Fit cleanly inside side bounding box preserving exact 1:1 sprite aspect ratio
     const maxW = isBoss ? 315 : side === 'player' ? 245 : 225;
     const maxH = isBoss ? 255 : side === 'player' ? 228 : 208;
     const fitScale = Math.min(maxW / Math.max(1, metrics.width), maxH / Math.max(1, metrics.height));
     const drawW = metrics.width * fitScale;
     const drawH = metrics.height * fitScale;
 
-    // Canonical facing rule:
-    // Player side faces RIGHT; Enemy side faces LEFT.
-    // Flip via ctx.scale(-1, 1) whenever canonicalFacing disagrees with desired side facing!
+    const sprite = assetLoader.getPrescaledSprite(spritePath, drawW, drawH);
+
     const desiredFacing = side === 'player' ? 'right' : 'left';
     const shouldFlipX = species.canonicalFacing !== desiredFacing;
 
-    // Directional lunge toward opponent & recoil away on hit
     const dirToOpponentX = side === 'player' ? 0.86 : -0.86;
     const dirToOpponentY = side === 'player' ? -0.32 : 0.32;
     const recoil = hitFlash * 14;
     const offsetX = lungePx * dirToOpponentX - recoil * dirToOpponentX;
     const offsetY = lungePx * dirToOpponentY - recoil * dirToOpponentY;
 
-    // Idle breathing bob
     const breathFreq = side === 'player' ? 2.6 : 2.9;
     const breathScaleY = fainted ? 0.84 : 1 + Math.sin(this.totalTime * breathFreq) * 0.018;
     const breathBobY = fainted ? 12 : Math.sin(this.totalTime * breathFreq) * 2.5;
@@ -651,7 +710,6 @@ export class BattleRenderer {
     const footY = Math.round(anchor.y + offsetY);
 
     if (alphaScale > 0.03) {
-      // Two-Layer AO Contact Shadow anchored at footX, footY with +3px visual sink
       OverworldRenderer.drawTwoLayerContactShadow(
         ctx,
         footX,
@@ -660,24 +718,30 @@ export class BattleRenderer {
         Math.max(17, drawW * 0.16) * alphaScale
       );
 
-      // Corrupted Boss violet mist aura beneath Kal-Kumbhir
       if (isBoss && !fainted) {
         const pulse = 0.7 + 0.3 * Math.sin(this.totalTime * 4.2);
-        const aura = ctx.createRadialGradient(footX, footY - drawH * 0.4, 15, footX, footY - drawH * 0.4, 165);
-        aura.addColorStop(0, `rgba(186, 72, 255, ${0.26 * pulse})`);
-        aura.addColorStop(1, 'rgba(92, 18, 138, 0)');
-        ctx.fillStyle = aura;
-        ctx.beginPath();
-        ctx.arc(footX, footY - drawH * 0.4, 165, 0, Math.PI * 2);
-        ctx.fill();
+        ctx.save();
+        ctx.globalAlpha = 0.36 * pulse;
+        ctx.drawImage(
+          assetLoader.getGlowStamp('violet'),
+          footX - 165,
+          footY - drawH * 0.4 - 165,
+          330,
+          330
+        );
+        ctx.restore();
       }
 
       const sinkPx = GAME_SPEC.overworld.contactShadowSinkPx;
       const scaledH = drawH * breathScaleY;
-      const topOffsetFromFoot = -scaledH * metrics.footYRatio;
+      const topOffsetFromFoot = Math.round(-scaledH * metrics.footYRatio);
+      const halfW = Math.round(-drawW * 0.5);
+      const rW = Math.round(drawW);
+      const rH = Math.round(scaledH);
+      const baseAlpha = Math.max(0, Math.min(1, alphaScale * (fainted ? 0.48 : 1)));
 
       ctx.save();
-      ctx.globalAlpha = Math.max(0, Math.min(1, alphaScale * (fainted ? 0.48 : 1)));
+      ctx.globalAlpha = baseAlpha;
       ctx.translate(footX, footY + sinkPx + breathBobY);
       if (shouldFlipX) {
         ctx.scale(-1, 1);
@@ -690,46 +754,53 @@ export class BattleRenderer {
         ctx.rotate(-0.1);
       }
 
-      if (hitFlash > 0.15) {
-        ctx.filter = `brightness(${1 + hitFlash * 0.85}) saturate(${1 + hitFlash * 0.4})`;
-      }
+      ctx.drawImage(sprite, halfW, topOffsetFromFoot, rW, rH);
 
-      ctx.drawImage(asset, Math.round(-drawW * 0.5), Math.round(topOffsetFromFoot), Math.round(drawW), Math.round(scaledH));
+      // Hardware-fast pre-baked hit-flash silhouette overlay (replaces expensive software ctx.filter!)
+      if (hitFlash > 0.08) {
+        const flashMask = assetLoader.getHitFlashMask(spritePath, drawW, drawH);
+        ctx.globalAlpha = baseAlpha * Math.min(0.75, hitFlash * 0.72);
+        ctx.drawImage(flashMask, halfW, topOffsetFromFoot, rW, rH);
+      }
       ctx.restore();
     }
 
-    return {
-      x: footX,
-      y: footY - drawH * 0.48,
-    };
+    outCenter.x = footX;
+    outCenter.y = footY - drawH * 0.48;
   }
 
   private drawArenaAtmosphere(ctx: CanvasRenderingContext2D, isBoss: boolean, W: number, H: number): void {
     ctx.save();
-    const count = isBoss ? 26 : 18;
-    for (let i = 0; i < count; i++) {
-      const px = ((i * 173 + this.totalTime * (isBoss ? -55 : 22)) % (W + 40) + (W + 40)) % (W + 40) - 20;
-      const py = ((i * 97 + this.totalTime * (isBoss ? 140 : -18)) % (H - 180) + (H - 180)) % (H - 180) + 40;
-      if (isBoss) {
-        ctx.strokeStyle = 'rgba(208, 152, 255, 0.34)';
-        ctx.lineWidth = 1.5;
-        ctx.beginPath();
+    if (isBoss) {
+      // Single batched path stroke for all Boss monsoon rain streaks
+      ctx.strokeStyle = 'rgba(208, 152, 255, 0.34)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      for (let i = 0; i < 20; i++) {
+        const px = ((i * 173 + this.totalTime * -55) % (W + 40) + (W + 40)) % (W + 40) - 20;
+        const py = ((i * 97 + this.totalTime * 140) % (H - 180) + (H - 180)) % (H - 180) + 40;
         ctx.moveTo(px, py);
         ctx.lineTo(px - 7, py + 20);
-        ctx.stroke();
-      } else {
+      }
+      ctx.stroke();
+    } else {
+      ctx.fillStyle = '#ebff8a';
+      for (let i = 0; i < 14; i++) {
+        const px = ((i * 173 + this.totalTime * 22) % (W + 40) + (W + 40)) % (W + 40) - 20;
+        const py = ((i * 97 + this.totalTime * -18) % (H - 180) + (H - 180)) % (H - 180) + 40;
         const glow = 0.45 + 0.55 * Math.abs(Math.sin(this.totalTime * 2.5 + i));
-        ctx.fillStyle = `rgba(235, 255, 138, ${0.58 * glow})`;
-        ctx.beginPath();
-        ctx.arc(px, py, 2.5 + (i % 2), 0, Math.PI * 2);
-        ctx.fill();
+        const sz = 2.4 + (i % 2);
+        ctx.globalAlpha = 0.58 * glow;
+        ctx.fillRect(px - sz, py - sz, sz * 2, sz * 2);
       }
     }
     ctx.restore();
   }
 
   private drawPopups(ctx: CanvasRenderingContext2D): void {
-    for (const p of this.popups) {
+    for (let i = 0; i < MAX_POPUP_POOL; i++) {
+      const p = this.popupPool[i];
+      if (!p.active) continue;
       const alpha = p.life < 0.72 ? 1 : Math.max(0, (p.maxLife - p.life) / (p.maxLife - 0.72));
       ctx.save();
       ctx.globalAlpha = alpha;

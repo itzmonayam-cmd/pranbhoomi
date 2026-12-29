@@ -1,4 +1,5 @@
-// Overworld HUD, Mobile Landscape Thumb D-Pad/Interact Controls & Live 3-Zone Connected Minimap
+// Overworld HUD, Mobile Landscape Thumb D-Pad/Interact Controls & Dirty-Checked 3-Zone Minimap
+// Strictly dirty-checks all DOM writes and minimap redraws so idle frames perform ZERO DOM/Canvas mutations.
 
 import {
   SPECIES_DATA,
@@ -16,6 +17,7 @@ export interface OverworldHudCallbacks {
   onOpenWorldMap: () => void;
   onOpenSave: () => void;
   onToggleMute: () => void;
+  onTogglePerf: () => void;
   onTouchMoveChange: (dx: number, dz: number) => void;
   onTouchInteract: () => void;
 }
@@ -42,6 +44,7 @@ export class OverworldHud {
   private minimapCanvas: HTMLCanvasElement;
   private minimapCtx: CanvasRenderingContext2D;
   private muteBtn: HTMLButtonElement;
+  private perfBtn: HTMLButtonElement;
   private touchToggleBtn: HTMLButtonElement;
 
   private touchLayerEl: HTMLElement;
@@ -55,7 +58,20 @@ export class OverworldHud {
 
   private touchControlsVisible: boolean;
   private activeDpadPointerId: number | null = null;
+  private lastDpadDx = 0;
+  private lastDpadDz = 0;
   private callbacks: OverworldHudCallbacks;
+
+  // Dirty-check caches so unchanged frames write 0 DOM attributes
+  private lastZoneId = '';
+  private lastObjective = '';
+  private lastLeadSummary = '';
+  private lastOrbsSig = '';
+  private lastMuted: boolean | null = null;
+  private lastCoordsText = '';
+  private lastInteractReady: boolean | null = null;
+  private lastInteractLabel = '';
+  private lastMinimapSig = '';
 
   constructor(parent: HTMLElement, callbacks: OverworldHudCallbacks) {
     this.callbacks = callbacks;
@@ -93,6 +109,7 @@ export class OverworldHud {
           <button type="button" class="pran-btn slate" data-testid="ow-map-btn">🗺️ Map</button>
           <button type="button" class="pran-btn slate" data-testid="ow-save-btn">📜 Save</button>
           <button type="button" class="pran-btn slate" data-testid="ow-touch-toggle-btn">🎮 D-Pad</button>
+          <button type="button" class="pran-btn slate" data-testid="ow-perf-btn" title="Toggle FPS & frame-time counter [F]">⏱ FPS</button>
           <button type="button" class="pran-btn slate" data-testid="ow-mute-btn">🔊</button>
         </div>
       </div>
@@ -109,13 +126,13 @@ export class OverworldHud {
         <div class="touch-action-cluster">
           <button type="button" class="touch-interact-btn" data-testid="touch-interact-btn">
             <span class="touch-interact-icon">🪔</span>
-            <span class="touch-interact-label">Inspect</span>
+            <span class="touch-interact-label">Action</span>
           </button>
         </div>
       </div>
 
       <div class="ow-controls-bar">
-        D-Pad / Tap / WASD: Walk • Action / E: Interact • Pranjib: Party • Thole: Bag & Pran-Kosh
+        D-Pad / Tap / WASD: Walk • Action / E: Interact • Pranjib: Party • Thole: Bag • F: Perf FPS
       </div>
     `;
 
@@ -129,8 +146,9 @@ export class OverworldHud {
     this.orbsEl = this.root.querySelector('.team-orbs')!;
     this.minimapLabelEl = this.root.querySelector('.ow-minimap-coords')!;
     this.minimapCanvas = this.root.querySelector('.ow-minimap-canvas')!;
-    this.minimapCtx = this.minimapCanvas.getContext('2d')!;
+    this.minimapCtx = this.minimapCanvas.getContext('2d', { alpha: false })!;
     this.muteBtn = this.root.querySelector('[data-testid="ow-mute-btn"]')!;
+    this.perfBtn = this.root.querySelector('[data-testid="ow-perf-btn"]')!;
     this.touchToggleBtn = this.root.querySelector('[data-testid="ow-touch-toggle-btn"]')!;
 
     this.touchLayerEl = this.root.querySelector('[data-testid="ow-touch-controls"]')!;
@@ -166,11 +184,20 @@ export class OverworldHud {
       this.resetDpad();
       this.syncTouchVisibility();
     });
+    this.perfBtn.addEventListener('click', () => {
+      soundEngine.playUiSelect();
+      callbacks.onTogglePerf();
+    });
     this.muteBtn.addEventListener('click', () => {
       callbacks.onToggleMute();
     });
 
     this.bindTouchDpadAndInteract();
+  }
+
+  public setPerfActive(active: boolean): void {
+    this.perfBtn.classList.toggle('gold', active);
+    this.perfBtn.classList.toggle('slate', !active);
   }
 
   private syncTouchVisibility(): void {
@@ -194,7 +221,6 @@ export class OverworldHud {
         return;
       }
 
-      // Snap near-cardinal thumb angles cleanly while allowing smooth 8-way diagonal steering
       let dx = Math.abs(rx) > 0.28 ? Math.sign(rx) : 0;
       let dz = Math.abs(ry) > 0.28 ? Math.sign(ry) : 0;
       if (dx === 0 && dz === 0) {
@@ -255,6 +281,9 @@ export class OverworldHud {
   }
 
   private applyDpadVector(dx: number, dz: number): void {
+    if (dx === this.lastDpadDx && dz === this.lastDpadDz) return;
+    this.lastDpadDx = dx;
+    this.lastDpadDz = dz;
     this.dpadLeftEl.classList.toggle('active', dx < 0);
     this.dpadRightEl.classList.toggle('active', dx > 0);
     this.dpadUpEl.classList.toggle('active', dz < 0);
@@ -270,78 +299,114 @@ export class OverworldHud {
   }
 
   public update(state: GameState, nearbyInteractable: NearbyInteractable | null = null): void {
-    const zone = ZONES_DATA[state.player.zoneId];
-    this.zoneTitleEl.textContent = zone.name;
-    this.zoneBnEl.textContent = zone.bengaliName;
-    this.zoneSubEl.textContent = zone.subtitle;
+    const zoneId = state.player.zoneId;
+    if (zoneId !== this.lastZoneId) {
+      this.lastZoneId = zoneId;
+      const zone = ZONES_DATA[zoneId];
+      this.zoneTitleEl.textContent = zone.name;
+      this.zoneBnEl.textContent = zone.bengaliName;
+      this.zoneSubEl.textContent = zone.subtitle;
+    }
 
-    // Story Objective Tracker
+    let nextObjective: string;
     if (state.party.length === 0) {
-      this.objectiveEl.textContent = '✦ Read Mentor Letter & Bond at Ghat Lantern';
+      nextObjective = '✦ Read Mentor Letter & Bond at Ghat Lantern';
     } else if (!state.storyFlags.lalMatiSealRestored) {
-      this.objectiveEl.textContent =
-        state.player.zoneId === 'lal_mati_shrine'
+      nextObjective =
+        zoneId === 'lal_mati_shrine'
           ? '✦ Inspect the Cracked Ward-Stone East'
           : '✦ Journey East to Restore Lal-Mati Shrine';
     } else {
-      this.objectiveEl.textContent = '✦ First Ward-Seal Restored • Free-Roam & Rematch';
+      nextObjective = '✦ First Ward-Seal Restored • Free-Roam & Rematch';
+    }
+    if (nextObjective !== this.lastObjective) {
+      this.lastObjective = nextObjective;
+      this.objectiveEl.textContent = nextObjective;
     }
 
-    // Lead Pranjib & 6 Team Orbs
+    let nextLead: string;
     if (state.party.length === 0) {
-      this.leadSummaryEl.textContent = 'No Sur-Bandhon Formed';
+      nextLead = 'No Sur-Bandhon Formed';
     } else {
       const lead = state.party[0];
       const sp = SPECIES_DATA[lead.speciesId];
-      this.leadSummaryEl.textContent = `${sp.name} Lv.${lead.level} (${lead.currentHp}/${lead.maxHp} HP)`;
+      nextLead = `${sp.name} Lv.${lead.level} (${lead.currentHp}/${lead.maxHp} HP)`;
+    }
+    if (nextLead !== this.lastLeadSummary) {
+      this.lastLeadSummary = nextLead;
+      this.leadSummaryEl.textContent = nextLead;
     }
 
-    let orbsHtml = '';
+    let orbsSig = '';
     for (let i = 0; i < 6; i++) {
-      const member = state.party[i];
-      if (!member) {
-        orbsHtml += '<span class="team-orb"></span>';
-      } else if (member.currentHp <= 0) {
-        orbsHtml += '<span class="team-orb fainted"></span>';
-      } else {
-        orbsHtml += '<span class="team-orb healthy"></span>';
-      }
+      const m = state.party[i];
+      orbsSig += !m ? '0' : m.currentHp <= 0 ? 'F' : 'H';
     }
-    if (this.orbsEl.innerHTML !== orbsHtml) {
+    if (orbsSig !== this.lastOrbsSig) {
+      this.lastOrbsSig = orbsSig;
+      let orbsHtml = '';
+      for (let i = 0; i < 6; i++) {
+        const code = orbsSig[i];
+        if (code === '0') orbsHtml += '<span class="team-orb"></span>';
+        else if (code === 'F') orbsHtml += '<span class="team-orb fainted"></span>';
+        else orbsHtml += '<span class="team-orb healthy"></span>';
+      }
       this.orbsEl.innerHTML = orbsHtml;
     }
 
-    this.muteBtn.textContent = soundEngine.isMuted() ? '🔇' : '🔊';
-    this.minimapLabelEl.textContent = `X:${Math.round(state.player.x)}`;
-
-    // Contextual Touch Interact Button label & highlight
-    if (nearbyInteractable) {
-      this.touchInteractBtn.classList.add('ready');
-      const kind = nearbyInteractable.prop.kind;
-      if (kind === 'mentor_shrine') {
-        this.touchInteractLabelEl.textContent = state.party.length === 0 ? '✦ Bond' : '✦ Heal';
-      } else if (kind === 'lantern_heal') {
-        this.touchInteractLabelEl.textContent = '✦ Heal Party';
-      } else if (kind === 'clay_pot') {
-        this.touchInteractLabelEl.textContent = '✦ Break Pot';
-      } else if (kind === 'ward_stone') {
-        this.touchInteractLabelEl.textContent = '✦ Ward-Stone';
-      } else {
-        this.touchInteractLabelEl.textContent = '✦ Interact';
-      }
-    } else {
-      this.touchInteractBtn.classList.remove('ready');
-      this.touchInteractLabelEl.textContent = 'Action';
+    const muted = soundEngine.isMuted();
+    if (muted !== this.lastMuted) {
+      this.lastMuted = muted;
+      this.muteBtn.textContent = muted ? '🔇' : '🔊';
     }
 
-    this.renderMinimap(state);
+    const coordsText = `X:${Math.round(state.player.x)}`;
+    if (coordsText !== this.lastCoordsText) {
+      this.lastCoordsText = coordsText;
+      this.minimapLabelEl.textContent = coordsText;
+    }
+
+    const isReady = nearbyInteractable !== null;
+    let interactLabel = 'Action';
+    if (nearbyInteractable) {
+      const kind = nearbyInteractable.prop.kind;
+      if (kind === 'mentor_shrine') {
+        interactLabel = state.party.length === 0 ? '✦ Bond' : '✦ Heal';
+      } else if (kind === 'lantern_heal') {
+        interactLabel = '✦ Heal Party';
+      } else if (kind === 'clay_pot') {
+        interactLabel = '✦ Break Pot';
+      } else if (kind === 'ward_stone') {
+        interactLabel = '✦ Ward-Stone';
+      } else {
+        interactLabel = '✦ Interact';
+      }
+    }
+    if (isReady !== this.lastInteractReady) {
+      this.lastInteractReady = isReady;
+      this.touchInteractBtn.classList.toggle('ready', isReady);
+    }
+    if (interactLabel !== this.lastInteractLabel) {
+      this.lastInteractLabel = interactLabel;
+      this.touchInteractLabelEl.textContent = interactLabel;
+    }
+
+    // Dirty-check Minimap Canvas redraw: only redraw when quantized player position (4px) or zone/props change!
+    const brokenTotal =
+      (state.zoneMemory.taltoli_ghat?.brokenPropIds.length ?? 0) +
+      (state.zoneMemory.banshbon_trail?.brokenPropIds.length ?? 0) +
+      (state.zoneMemory.lal_mati_shrine?.brokenPropIds.length ?? 0);
+    const minimapSig = `${zoneId}|${state.player.x >> 2}|${state.player.z >> 2}|${state.party.length}|${brokenTotal}`;
+    if (minimapSig !== this.lastMinimapSig) {
+      this.lastMinimapSig = minimapSig;
+      this.renderMinimap(state);
+    }
   }
 
   private renderMinimap(state: GameState): void {
     const ctx = this.minimapCtx;
-    const W = this.minimapCanvas.width; // 280
-    const H = this.minimapCanvas.height; // 68
-    ctx.clearRect(0, 0, W, H);
+    const W = this.minimapCanvas.width;
+    const H = this.minimapCanvas.height;
 
     ctx.fillStyle = '#0e1520';
     ctx.fillRect(0, 0, W, H);

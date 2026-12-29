@@ -1,4 +1,7 @@
 // 16 Dedicated Layered Canvas VFX Recipes + Sur-Awaken Alpona Aura & Pran-Kosh Capture VFX
+// Zero per-frame createRadialGradient / createLinearGradient allocations (uses pre-baked offscreen stamps).
+
+import { assetLoader } from './assetLoader';
 
 export interface VfxPoint {
   x: number;
@@ -95,14 +98,10 @@ export function drawSurAwakenFloorAura(
   ctx.save();
   ctx.globalAlpha = alpha;
 
-  const grad = ctx.createRadialGradient(footX, footY, 10, footX, footY, 135 * pulse);
-  grad.addColorStop(0, 'rgba(255, 224, 130, 0.55)');
-  grad.addColorStop(0.6, 'rgba(230, 148, 45, 0.24)');
-  grad.addColorStop(1, 'rgba(230, 148, 45, 0)');
-  ctx.fillStyle = grad;
-  ctx.beginPath();
-  ctx.ellipse(footX, footY, 138 * pulse, 52 * pulse, 0, 0, Math.PI * 2);
-  ctx.fill();
+  const goldStamp = assetLoader.getGlowStamp('gold');
+  const rx = 138 * pulse;
+  const ry = 52 * pulse;
+  ctx.drawImage(goldStamp, footX - rx, footY - ry, rx * 2, ry * 2);
 
   drawAlponaMandala(
     ctx,
@@ -142,25 +141,13 @@ export function drawSurAwakenInkFlash(
   const fade = Math.sin(clamp01(progress) * Math.PI);
   ctx.save();
 
-  // Dramatic dark monsoon-ink diagonal bars + golden brushstroke slash
+  // Dramatic dark monsoon-ink backdrop + pre-baked golden brushstroke slash
   ctx.fillStyle = `rgba(18, 12, 24, ${0.52 * fade})`;
   ctx.fillRect(0, 0, width, height);
 
-  const slashGrad = ctx.createLinearGradient(0, height * 0.65, width, height * 0.25);
-  slashGrad.addColorStop(0, 'rgba(180, 58, 32, 0)');
-  slashGrad.addColorStop(0.25, `rgba(218, 108, 38, ${0.78 * fade})`);
-  slashGrad.addColorStop(0.5, `rgba(255, 234, 165, ${0.95 * fade})`);
-  slashGrad.addColorStop(0.75, `rgba(218, 108, 38, ${0.78 * fade})`);
-  slashGrad.addColorStop(1, 'rgba(180, 58, 32, 0)');
-
-  ctx.fillStyle = slashGrad;
-  ctx.beginPath();
-  ctx.moveTo(0, height * 0.58);
-  ctx.lineTo(width, height * 0.26);
-  ctx.lineTo(width, height * 0.42);
-  ctx.lineTo(0, height * 0.74);
-  ctx.closePath();
-  ctx.fill();
+  ctx.globalAlpha = fade;
+  ctx.drawImage(assetLoader.getGlowStamp('surSlash'), 0, 0, width, height);
+  ctx.globalAlpha = 1;
 
   drawAlponaMandala(
     ctx,
@@ -185,11 +172,6 @@ export function drawPranKoshCapture(
   shakes: number,
   caught: boolean
 ): { hideTargetFactor: number } {
-  // Timeline:
-  // 0.00..0.24: Arc throw of glowing brass Pran-Kosh vessel
-  // 0.24..0.38: Cyan/gold beam absorbs target into vessel
-  // 0.38..0.84: 1..3 suspenseful glowing Alpona floor-ring pulse shakes
-  // 0.84..1.00: Celebratory golden/cyan lock sparks OR crimson break-free flash
   const p = clamp01(progress);
   let vesselX = targetFoot.x;
   let vesselY = targetFoot.y - 26;
@@ -221,22 +203,15 @@ export function drawPranKoshCapture(
     hideTargetFactor = easeOutCubic(t);
     vesselY = targetFoot.y - 52 + t * 28;
 
-    // Absorption cyan/gold vortex beam
-    const beam = ctx.createRadialGradient(
-      targetFoot.x,
-      targetFoot.y - 60,
-      8,
-      targetFoot.x,
-      targetFoot.y - 60,
-      130 * (1 - t * 0.6)
+    // Absorption cyan/gold vortex beam via pre-baked cyan stamp
+    const r = 130 * (1 - t * 0.6);
+    ctx.drawImage(
+      assetLoader.getGlowStamp('cyan'),
+      targetFoot.x - r,
+      targetFoot.y - 60 - r,
+      r * 2,
+      r * 2
     );
-    beam.addColorStop(0, 'rgba(255, 248, 195, 0.95)');
-    beam.addColorStop(0.45, 'rgba(72, 226, 240, 0.72)');
-    beam.addColorStop(1, 'rgba(72, 226, 240, 0)');
-    ctx.fillStyle = beam;
-    ctx.beginPath();
-    ctx.arc(targetFoot.x, targetFoot.y - 60, 130, 0, Math.PI * 2);
-    ctx.fill();
   } else if (p < 0.84) {
     hideTargetFactor = 1;
     const shakeWindow = (p - 0.38) / 0.46; // 0..1 across 3 shake slots
@@ -246,7 +221,6 @@ export function drawPranKoshCapture(
 
     if (slot < shakes) {
       tilt = Math.sin(localT * Math.PI * 4) * 0.34 * (1 - localT);
-      // Suspenseful glowing Alpona floor-ring pulse on each shake!
       const ringR = 36 + easeOutCubic(localT) * 78;
       drawAlponaMandala(
         ctx,
@@ -265,7 +239,6 @@ export function drawPranKoshCapture(
     if (caught) {
       hideTargetFactor = 1;
       vesselY = targetFoot.y - 22;
-      // Celebratory gold & cyan seal sparks!
       drawAlponaMandala(
         ctx,
         targetFoot.x,
@@ -277,8 +250,8 @@ export function drawPranKoshCapture(
         `rgba(72, 228, 220, ${(1 - t) * 0.45})`,
         10
       );
-      for (let i = 0; i < 14; i++) {
-        const a = (i / 14) * Math.PI * 2 + 0.2;
+      for (let i = 0; i < 12; i++) {
+        const a = (i / 12) * Math.PI * 2 + 0.2;
         const dist = 18 + easeOutCubic(t) * 86;
         const sx = vesselX + Math.cos(a) * dist;
         const sy = vesselY + Math.sin(a) * dist * 0.75 - t * 22;
@@ -288,7 +261,6 @@ export function drawPranKoshCapture(
         ctx.fill();
       }
     } else {
-      // Break free burst!
       hideTargetFactor = Math.max(0, 1 - t * 1.6);
       ctx.fillStyle = `rgba(255, 110, 125, ${(1 - t) * 0.65})`;
       ctx.beginPath();
@@ -299,12 +271,11 @@ export function drawPranKoshCapture(
     }
   }
 
-  // Draw the brass & teal Pran-Kosh vessel itself
+  // Draw the pre-baked brass Pran-Kosh vessel + glowing cyan Alpona waist band
   ctx.save();
   ctx.translate(vesselX, vesselY);
   ctx.rotate(tilt);
 
-  // Contact shadow under vessel when near ground
   if (p >= 0.24) {
     ctx.fillStyle = 'rgba(10, 8, 14, 0.45)';
     ctx.beginPath();
@@ -312,31 +283,12 @@ export function drawPranKoshCapture(
     ctx.fill();
   }
 
-  // Brass vessel body (traditional Bengali Kalash / Kosh silhouette)
-  const brass = ctx.createRadialGradient(-6, -6, 3, 0, 0, 24);
-  brass.addColorStop(0, '#fff2ba');
-  brass.addColorStop(0.45, '#e2a642');
-  brass.addColorStop(1, '#7c4816');
-  ctx.fillStyle = brass;
-  ctx.strokeStyle = '#241409';
-  ctx.lineWidth = 2.5;
-  ctx.beginPath();
-  ctx.arc(0, 2, 18, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.stroke();
+  ctx.drawImage(assetLoader.getGlowStamp('brassVessel'), -32, -34, 64, 64);
 
-  // Glowing cyan Alpona waist band
   ctx.strokeStyle = caught && p >= 0.84 ? '#7affc8' : '#6beeff';
   ctx.lineWidth = 3.5;
   ctx.beginPath();
   ctx.arc(0, 2, 13, -0.35, Math.PI + 0.35);
-  ctx.stroke();
-
-  // Vessel neck & lotus lid
-  ctx.fillStyle = '#f0be59';
-  ctx.beginPath();
-  ctx.roundRect(-9, -20, 18, 7, 3);
-  ctx.fill();
   ctx.stroke();
 
   ctx.restore();
@@ -416,14 +368,13 @@ function vfxPradipDive(v: MoveVfxContext): void {
   const arcX = lerp(attacker.x, target.x, easeOutCubic(dashT));
   const arcY = lerp(attacker.y, target.y, easeOutCubic(dashT)) - Math.sin(dashT * Math.PI) * 115;
 
-  // Fiery arc ribbon
   if (progress < 0.75) {
     const alpha = progress < 0.55 ? 0.92 : (0.75 - progress) / 0.2;
     ctx.strokeStyle = `rgba(255, 152, 42, ${alpha})`;
     ctx.lineWidth = 14;
     ctx.lineCap = 'round';
     ctx.beginPath();
-    for (let s = Math.max(0, dashT - 0.45); s <= dashT; s += 0.04) {
+    for (let s = Math.max(0, dashT - 0.45); s <= dashT; s += 0.05) {
       const u = easeOutCubic(s);
       const px = lerp(attacker.x, target.x, u);
       const py = lerp(attacker.y, target.y, u) - Math.sin(s * Math.PI) * 115;
@@ -432,21 +383,18 @@ function vfxPradipDive(v: MoveVfxContext): void {
     }
     ctx.stroke();
 
-    // Inner bright gold core
     ctx.strokeStyle = `rgba(255, 240, 168, ${alpha})`;
     ctx.lineWidth = 5;
     ctx.stroke();
 
-    // Flaming bird head / Pradip flame spearhead
     ctx.fillStyle = `rgba(255, 210, 92, ${alpha})`;
     ctx.beginPath();
     ctx.arc(arcX, arcY, 20, 0, Math.PI * 2);
     ctx.fill();
   }
 
-  // Trailing ember petals
-  for (let i = 0; i < 12; i++) {
-    const seedT = clamp01(dashT - i * 0.045);
+  for (let i = 0; i < 10; i++) {
+    const seedT = clamp01(dashT - i * 0.05);
     if (seedT <= 0) continue;
     const px = lerp(attacker.x, target.x, seedT) + Math.sin(i * 2.3 + progress * 9) * 22;
     const py = lerp(attacker.y, target.y, seedT) - Math.sin(seedT * Math.PI) * 115 + i * 3;
@@ -456,7 +404,6 @@ function vfxPradipDive(v: MoveVfxContext): void {
     ctx.fill();
   }
 
-  // Flame ring burst at impact
   if (progress >= 0.45) {
     const b = clamp01((progress - 0.45) / 0.55);
     const r = 24 + easeOutCubic(b) * 110;
@@ -466,14 +413,11 @@ function vfxPradipDive(v: MoveVfxContext): void {
     ctx.ellipse(targetFoot.x, targetFoot.y, r, r * 0.42, 0, 0, Math.PI * 2);
     ctx.stroke();
 
-    const flash = ctx.createRadialGradient(target.x, target.y, 6, target.x, target.y, r * 0.9);
-    flash.addColorStop(0, `rgba(255, 240, 175, ${(1 - b) * 0.8})`);
-    flash.addColorStop(0.5, `rgba(255, 110, 28, ${(1 - b) * 0.55})`);
-    flash.addColorStop(1, 'rgba(255, 80, 16, 0)');
-    ctx.fillStyle = flash;
-    ctx.beginPath();
-    ctx.arc(target.x, target.y, r * 0.9, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.save();
+    ctx.globalAlpha = 1 - b;
+    const gr = r * 0.95;
+    ctx.drawImage(assetLoader.getGlowStamp('flame'), target.x - gr, target.y - gr, gr * 2, gr * 2);
+    ctx.restore();
   }
 }
 
@@ -482,7 +426,6 @@ function vfxEmberGale(v: MoveVfxContext): void {
   const { ctx, attacker, target, targetFoot, progress } = v;
   const fade = Math.sin(progress * Math.PI);
 
-  // Swirling crimson wind ribbons from attacker toward target
   for (let strand = 0; strand < 3; strand++) {
     ctx.strokeStyle =
       strand === 0
@@ -492,8 +435,8 @@ function vfxEmberGale(v: MoveVfxContext): void {
           : `rgba(255, 226, 145, ${0.7 * fade})`;
     ctx.lineWidth = 7 - strand * 1.8;
     ctx.beginPath();
-    for (let i = 0; i <= 24; i++) {
-      const t = i / 24;
+    for (let i = 0; i <= 20; i++) {
+      const t = i / 20;
       if (t > clamp01(progress * 1.35)) break;
       const swirl = Math.sin(t * 11 - progress * 16 + strand * 2.1) * (32 + t * 26);
       const x = lerp(attacker.x, target.x, t);
@@ -504,7 +447,6 @@ function vfxEmberGale(v: MoveVfxContext): void {
     ctx.stroke();
   }
 
-  // Heated vortex column around target
   if (progress > 0.25) {
     const vt = clamp01((progress - 0.25) / 0.75);
     for (let ring = 0; ring < 5; ring++) {
@@ -518,8 +460,7 @@ function vfxEmberGale(v: MoveVfxContext): void {
     }
   }
 
-  // Floating glowing ash sparks
-  for (let s = 0; s < 18; s++) {
+  for (let s = 0; s < 14; s++) {
     const a = s * 1.7 + progress * 8;
     const rad = 22 + ((s * 19) % 85);
     const sx = lerp(attacker.x, target.x, clamp01(progress * 1.2)) + Math.cos(a) * rad;
@@ -549,32 +490,32 @@ function vfxAlponaFlame(v: MoveVfxContext): void {
     10
   );
 
-  // Rising sacred flame pillars around Alpona rim
+  // Rising sacred flame pillars around Alpona rim (two-layer solid fill — zero per-pillar gradients)
   for (let i = 0; i < 8; i++) {
     const angle = (i / 8) * Math.PI * 2 + progress * 2.2;
     const fx = attackerFoot.x + Math.cos(angle) * 95 * bloom;
     const fy = attackerFoot.y + Math.sin(angle) * 36 * bloom;
     const flameH = (45 + Math.sin(progress * 15 + i) * 14) * fade;
-    const grad = ctx.createLinearGradient(fx, fy, fx, fy - flameH);
-    grad.addColorStop(0, `rgba(255, 108, 32, ${0.85 * fade})`);
-    grad.addColorStop(0.6, `rgba(255, 214, 102, ${0.75 * fade})`);
-    grad.addColorStop(1, 'rgba(255, 245, 200, 0)');
-    ctx.fillStyle = grad;
+
+    ctx.fillStyle = `rgba(255, 112, 32, ${0.84 * fade})`;
     ctx.beginPath();
     ctx.moveTo(fx - 10, fy);
     ctx.quadraticCurveTo(fx, fy - flameH * 1.2, fx + 10, fy);
     ctx.closePath();
     ctx.fill();
+
+    ctx.fillStyle = `rgba(255, 230, 132, ${0.88 * fade})`;
+    ctx.beginPath();
+    ctx.moveTo(fx - 5, fy);
+    ctx.quadraticCurveTo(fx, fy - flameH * 0.85, fx + 5, fy);
+    ctx.closePath();
+    ctx.fill();
   }
 
-  // Upward ATK/SPD empowerment shimmer over caster
-  const aura = ctx.createRadialGradient(attacker.x, attacker.y, 12, attacker.x, attacker.y, 110);
-  aura.addColorStop(0, `rgba(255, 232, 155, ${0.42 * fade})`);
-  aura.addColorStop(1, 'rgba(255, 110, 32, 0)');
-  ctx.fillStyle = aura;
-  ctx.beginPath();
-  ctx.arc(attacker.x, attacker.y, 110, 0, Math.PI * 2);
-  ctx.fill();
+  ctx.save();
+  ctx.globalAlpha = 0.55 * fade;
+  ctx.drawImage(assetLoader.getGlowStamp('gold'), attacker.x - 110, attacker.y - 110, 220, 220);
+  ctx.restore();
 }
 
 // 4. padma_surge: Crashing translucent cyan tidal wave sweeping diagonal across target + foam droplets.
@@ -586,17 +527,20 @@ function vfxPadmaSurge(v: MoveVfxContext): void {
   const wx = lerp(attacker.x, target.x + 40, sweep);
   const wy = lerp(attacker.y + 30, targetFoot.y, sweep);
 
-  // Translucent cyan Padma river crest
-  const waveGrad = ctx.createLinearGradient(wx - 110, wy - 130, wx + 60, wy + 30);
-  waveGrad.addColorStop(0, `rgba(210, 252, 255, ${0.92 * fade})`);
-  waveGrad.addColorStop(0.4, `rgba(45, 198, 224, ${0.82 * fade})`);
-  waveGrad.addColorStop(1, `rgba(16, 98, 138, ${0.65 * fade})`);
-
-  ctx.fillStyle = waveGrad;
+  // Layered translucent cyan Padma river crest (zero gradient allocation)
+  ctx.fillStyle = `rgba(32, 168, 206, ${0.78 * fade})`;
   ctx.beginPath();
   ctx.moveTo(wx - 140, wy + 25);
   ctx.quadraticCurveTo(wx - 50, wy - 145, wx + 55, wy - 95);
   ctx.quadraticCurveTo(wx + 15, wy - 40, wx + 75, wy + 20);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.fillStyle = `rgba(176, 248, 255, ${0.52 * fade})`;
+  ctx.beginPath();
+  ctx.moveTo(wx - 122, wy + 10);
+  ctx.quadraticCurveTo(wx - 44, wy - 128, wx + 46, wy - 88);
+  ctx.quadraticCurveTo(wx + 8, wy - 45, wx + 42, wy + 6);
   ctx.closePath();
   ctx.fill();
 
@@ -880,22 +824,17 @@ function vfxHighVoltageMonsoon(v: MoveVfxContext): void {
     drawBolt(target.x - 18, target.x, targetFoot.y - 10, 6, 1.2);
     drawBolt(target.x + 36, target.x + 28, target.y + 10, 3, 4.5);
 
-    // Impact electric ground burst
-    const flash = ctx.createRadialGradient(
-      targetFoot.x,
-      targetFoot.y - 20,
-      8,
-      targetFoot.x,
-      targetFoot.y - 20,
-      125
+    // Impact electric ground burst via pre-baked cyan glow stamp
+    ctx.save();
+    ctx.globalAlpha = boltFade;
+    ctx.drawImage(
+      assetLoader.getGlowStamp('cyan'),
+      targetFoot.x - 125,
+      targetFoot.y - 145,
+      250,
+      250
     );
-    flash.addColorStop(0, `rgba(255, 255, 200, ${0.95 * boltFade})`);
-    flash.addColorStop(0.45, `rgba(88, 236, 255, ${0.65 * boltFade})`);
-    flash.addColorStop(1, 'rgba(88, 236, 255, 0)');
-    ctx.fillStyle = flash;
-    ctx.beginPath();
-    ctx.arc(targetFoot.x, targetFoot.y - 20, 125, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.restore();
   }
 }
 
@@ -1047,22 +986,19 @@ function vfxBishDrishti(v: MoveVfxContext): void {
   ctx.ellipse(target.x, eyeY, 6, 15, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  // Engulfing purple-black monsoon venom mist clouds + bubbles
-  for (let m = 0; m < 14; m++) {
-    const angle = m * 1.3 + progress * 4.5;
+  // Engulfing purple-black monsoon venom mist clouds via pre-baked violet glow stamp (zero gradients/frame)
+  const violetStamp = assetLoader.getGlowStamp('violet');
+  ctx.save();
+  ctx.globalAlpha = 0.85 * fade;
+  for (let m = 0; m < 10; m++) {
+    const angle = m * 1.45 + progress * 4.5;
     const rad = 24 + (m % 4) * 18;
     const mx = target.x + Math.cos(angle) * rad;
     const my = targetFoot.y - 16 - ((m * 11 + progress * 75) % 105);
-    const r = 18 + (m % 3) * 8;
-    const g = ctx.createRadialGradient(mx, my, 2, mx, my, r);
-    g.addColorStop(0, `rgba(164, 58, 224, ${0.65 * fade})`);
-    g.addColorStop(0.6, `rgba(36, 14, 52, ${0.55 * fade})`);
-    g.addColorStop(1, 'rgba(24, 8, 36, 0)');
-    ctx.fillStyle = g;
-    ctx.beginPath();
-    ctx.arc(mx, my, r, 0, Math.PI * 2);
-    ctx.fill();
+    const r = 20 + (m % 3) * 8;
+    ctx.drawImage(violetStamp, mx - r, my - r, r * 2, r * 2);
   }
+  ctx.restore();
 }
 
 // 15. spirit_wail: Distorted spectral Bengali folk-mask pulse + rippling violet rings.
@@ -1111,8 +1047,8 @@ function vfxSpiritWail(v: MoveVfxContext): void {
     ctx.strokeStyle = `rgba(186, 118, 255, ${(1 - rt) * 0.88})`;
     ctx.lineWidth = 4;
     ctx.beginPath();
-    for (let s = 0; s <= 32; s++) {
-      const a = (s / 32) * Math.PI * 2;
+    for (let s = 0; s <= 24; s++) {
+      const a = (s / 24) * Math.PI * 2;
       const wobble = Math.sin(a * 6 + progress * 18) * 6;
       const px = cx + Math.cos(a) * (rad + wobble);
       const py = cy + Math.sin(a) * (rad * 0.72 + wobble);
@@ -1129,12 +1065,11 @@ function vfxKaloBorshaCrush(v: MoveVfxContext): void {
   const { ctx, width, height, target, targetFoot, progress } = v;
   const stormAlpha = Math.sin(progress * Math.PI);
 
-  // Black Monsoon storm clouds darken arena
-  const sky = ctx.createLinearGradient(0, 0, 0, height);
-  sky.addColorStop(0, `rgba(14, 8, 28, ${0.72 * stormAlpha})`);
-  sky.addColorStop(1, `rgba(42, 12, 28, ${0.42 * stormAlpha})`);
-  ctx.fillStyle = sky;
-  ctx.fillRect(0, 0, width, height);
+  // Black Monsoon storm clouds darken arena via pre-baked stormSky stamp
+  ctx.save();
+  ctx.globalAlpha = stormAlpha;
+  ctx.drawImage(assetLoader.getGlowStamp('stormSky'), 0, 0, width, height);
+  ctx.restore();
 
   // Colossal spectral crocodile jaws clamping shut on target
   const chompT = clamp01(progress / 0.48);

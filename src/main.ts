@@ -1,4 +1,4 @@
-// Main Application Entry & 60 fps Loop for Pranbhoomi: Echoes of the Black Monsoon (v0.1)
+// Main Application Entry & Zero-Allocation 60 fps Loop for Pranbhoomi: Echoes of the Black Monsoon (v0.1)
 
 import './styles/main.css';
 
@@ -20,7 +20,6 @@ import {
   type BattlePlayerAction,
   type BattleState,
   type GameState,
-  type ItemId,
   type NearbyInteractable,
   type SpeciesId,
   type StarterSpeciesId,
@@ -50,12 +49,18 @@ declare global {
       getMode: () => AppMode;
       getBattle: () => BattleState | null;
       getFps: () => number;
+      getFrameTimeMs: () => number;
+      getRenderDpr: () => number;
+      togglePerfOverlay: (force?: boolean) => boolean;
       getActiveVfx: () => string | null;
       forceSave: () => Promise<void>;
       triggerWildBattle: (speciesId?: SpeciesId, level?: number) => void;
     };
   }
 }
+
+const ZERO_AXES = { dx: 0, dz: 0 } as const;
+const MAX_MOBILE_DPR = 1.5;
 
 class PranbhoomiApp {
   private mountEl: HTMLElement;
@@ -64,6 +69,7 @@ class PranbhoomiApp {
   private ctx: CanvasRenderingContext2D;
   private uiLayer: HTMLElement;
   private toastEl: HTMLElement;
+  private perfPillEl: HTMLElement;
   private toastTimer: number | null = null;
 
   private overworldRenderer = new OverworldRenderer();
@@ -83,13 +89,28 @@ class PranbhoomiApp {
 
   private heldKeys = new Set<string>();
   private touchAxes: { dx: number; dz: number } = { dx: 0, dz: 0 };
+  private readonly moveAxesOut: { dx: number; dz: number } = { dx: 0, dz: 0 };
   private clickWalkTarget: { x: number; z: number; autoInteractPropId?: string } | null = null;
   private blockedExitCooldown = 0;
 
+  // Frame timing & toggleable perf counter state (zero-allocation)
+  private readonly boundFrameLoop = (ts: number): void => this.frameLoop(ts);
+  private currentDpr = 1;
   private lastFrameMs = 0;
   private fps = 60;
+  private frameIntervalMs = 16.7;
+  private cpuWorkMs = 0.8;
   private fpsFrames = 0;
   private fpsAccumSec = 0;
+  private cpuAccumMs = 0;
+  private perfVisible = false;
+  private lastPerfText = '';
+  private lastPerfWarn: boolean | null = null;
+
+  // Debounced / checkpointed IndexedDB save queue (never mid-walk or mid-animation)
+  private saveDebounceTimer: number | null = null;
+  private saveDirty = false;
+  private saveInFlight = false;
 
   constructor(mountEl: HTMLElement) {
     this.mountEl = mountEl;
@@ -112,12 +133,25 @@ class PranbhoomiApp {
     this.toastEl.className = 'pran-toast hidden';
     this.toastEl.setAttribute('data-testid', 'toast-banner');
 
+    this.perfPillEl = document.createElement('div');
+    this.perfPillEl.className = 'perf-debug-pill hidden';
+    this.perfPillEl.setAttribute('data-testid', 'perf-pill');
+    this.perfPillEl.title = 'Tap or press [F] to hide Perf Counter';
+    this.perfPillEl.addEventListener('click', () => {
+      soundEngine.playUiSelect();
+      this.togglePerfOverlay(false);
+    });
+
     this.shellEl.appendChild(this.canvas);
     this.shellEl.appendChild(this.uiLayer);
     this.shellEl.appendChild(this.toastEl);
+    this.shellEl.appendChild(this.perfPillEl);
     mountEl.appendChild(this.shellEl);
 
-    const context = this.canvas.getContext('2d');
+    // Opaque low-latency 2D context where the canvas fills 100% of the stage viewport
+    const context =
+      this.canvas.getContext('2d', { alpha: false, desynchronized: true }) ||
+      this.canvas.getContext('2d');
     if (!context) {
       throw new Error('HTML5 2D Canvas is required to run Pranbhoomi.');
     }
@@ -138,8 +172,10 @@ class PranbhoomiApp {
       onOpenWorldMap: () => this.modals.openWorldMapModal(this.state),
       onOpenSave: () => this.modals.openSaveModal(this.state),
       onToggleMute: () => this.handleToggleMute(),
+      onTogglePerf: () => this.togglePerfOverlay(),
       onTouchMoveChange: (dx, dz) => {
-        this.touchAxes = { dx, dz };
+        this.touchAxes.dx = dx;
+        this.touchAxes.dz = dz;
         if (dx !== 0 || dz !== 0) {
           this.clickWalkTarget = null;
           this.overworldRenderer.clearClickTarget();
@@ -171,6 +207,7 @@ class PranbhoomiApp {
       onTogglePause: () => {
         this.battleRenderer.setPaused(!this.battleRenderer.isPaused());
       },
+      onTogglePerf: () => this.togglePerfOverlay(),
       onToggleMute: () => this.handleToggleMute(),
     });
 
@@ -182,7 +219,7 @@ class PranbhoomiApp {
         this.state = swapPartyOrder(this.state, a, b);
         this.modals.refreshIfOpen(this.state, null);
         this.showToast('Updated Pranjib party order.');
-        void this.persistSaveQuietly();
+        this.scheduleCheckpointSave(false);
       },
       onSwitchPartyInBattle: (partyIdx) => {
         this.dispatchBattleAction({ type: 'switch', partyIndex: partyIdx });
@@ -193,7 +230,7 @@ class PranbhoomiApp {
         if (res.used) soundEngine.playHealChime();
         this.showToast(res.message);
         this.modals.refreshIfOpen(this.state, null);
-        void this.persistSaveQuietly();
+        this.scheduleCheckpointSave(false);
       },
       onUseItemInBattle: (itemId, partyIdx) => {
         this.dispatchBattleAction({
@@ -203,12 +240,17 @@ class PranbhoomiApp {
         });
       },
       onSaveNow: async () => {
-        await this.persistSaveQuietly();
+        await this.persistSaveImmediate();
         this.showToast('Chronicle saved to IndexedDB (pranbhoomi_db).');
       },
       onExportJson: () => exportSaveJson(this.state),
       onImportJson: (txt) => this.handleImportSaveJson(txt, false),
       onResetSave: async () => {
+        if (this.saveDebounceTimer !== null) {
+          window.clearTimeout(this.saveDebounceTimer);
+          this.saveDebounceTimer = null;
+        }
+        this.saveDirty = false;
         await clearSave().catch(() => undefined);
         this.existingSave = null;
         this.battle = null;
@@ -240,13 +282,21 @@ class PranbhoomiApp {
     this.setMode('title');
 
     this.lastFrameMs = performance.now();
-    requestAnimationFrame((ts) => this.frameLoop(ts));
+    requestAnimationFrame(this.boundFrameLoop);
   }
 
   private configureCanvasDpr(): void {
-    const dpr = Math.min(2, Math.max(1, window.devicePixelRatio || 1));
-    this.canvas.width = Math.round(GAME_SPEC.logicalWidth * dpr);
-    this.canvas.height = Math.round(GAME_SPEC.logicalHeight * dpr);
+    // Cap DPR strictly at 1.5x (never render at raw 2.75x–3.5x mobile DPR) and scale cleanly via CSS
+    const dpr = Math.min(MAX_MOBILE_DPR, Math.max(1, window.devicePixelRatio || 1));
+    this.currentDpr = dpr;
+    assetLoader.setRenderDpr(dpr);
+
+    const targetW = Math.round(GAME_SPEC.logicalWidth * dpr);
+    const targetH = Math.round(GAME_SPEC.logicalHeight * dpr);
+    if (this.canvas.width !== targetW || this.canvas.height !== targetH) {
+      this.canvas.width = targetW;
+      this.canvas.height = targetH;
+    }
     this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   }
 
@@ -267,10 +317,36 @@ class PranbhoomiApp {
     this.shellEl.style.transform = `scale(${Math.max(0.2, Math.min(1.6, scale)).toFixed(4)})`;
   }
 
+  public togglePerfOverlay(force?: boolean): boolean {
+    this.perfVisible = force !== undefined ? force : !this.perfVisible;
+    this.perfPillEl.classList.toggle('hidden', !this.perfVisible);
+    this.overworldHud.setPerfActive(this.perfVisible);
+    this.battleHud.setPerfActive(this.perfVisible);
+    if (this.perfVisible) {
+      this.renderPerfPill();
+    }
+    return this.perfVisible;
+  }
+
+  private renderPerfPill(): void {
+    if (!this.perfVisible) return;
+    const text = `${this.fps} FPS • ${this.frameIntervalMs.toFixed(1)} ms (CPU ${this.cpuWorkMs.toFixed(1)} ms) • ${this.currentDpr.toFixed(2)}x DPR`;
+    if (text !== this.lastPerfText) {
+      this.lastPerfText = text;
+      this.perfPillEl.textContent = text;
+    }
+    const warn = this.fps < 50 || this.frameIntervalMs > 22;
+    if (warn !== this.lastPerfWarn) {
+      this.lastPerfWarn = warn;
+      this.perfPillEl.classList.toggle('warn', warn);
+    }
+  }
+
   private setMode(nextMode: AppMode): void {
     this.mode = nextMode;
     this.heldKeys.clear();
-    this.touchAxes = { dx: 0, dz: 0 };
+    this.touchAxes.dx = 0;
+    this.touchAxes.dz = 0;
     this.clickWalkTarget = null;
     this.overworldRenderer.clearClickTarget();
 
@@ -299,6 +375,11 @@ class PranbhoomiApp {
   }
 
   private async handleStartNewJourney(): Promise<void> {
+    if (this.saveDebounceTimer !== null) {
+      window.clearTimeout(this.saveDebounceTimer);
+      this.saveDebounceTimer = null;
+    }
+    this.saveDirty = false;
     await clearSave().catch(() => undefined);
     this.existingSave = null;
     this.state = createFreshGameState();
@@ -313,7 +394,7 @@ class PranbhoomiApp {
         },
       };
       this.dialogueBox.openById('intro_arrival', () => {
-        void this.persistSaveQuietly();
+        this.scheduleCheckpointSave(true);
       });
     }
   }
@@ -324,7 +405,7 @@ class PranbhoomiApp {
       this.state = imported;
       this.existingSave = imported;
       this.battle = null;
-      void this.persistSaveQuietly();
+      this.scheduleCheckpointSave(true);
       if (fromTitle || this.mode === 'title') {
         this.setMode('overworld');
       }
@@ -340,7 +421,7 @@ class PranbhoomiApp {
     const sp = SPECIES_DATA[starterId];
     this.overworldRenderer.spawnLanternHealPulse(this.state.player.x, this.state.player.z);
     this.showToast(`Formed Sur-Bandhon with ${sp.name}!`);
-    void this.persistSaveQuietly();
+    this.scheduleCheckpointSave(true);
     this.dialogueBox.openById('starter_bonded');
   }
 
@@ -369,7 +450,7 @@ class PranbhoomiApp {
     } else if (act.type === 'lantern_healed') {
       soundEngine.playHealChime();
       this.overworldRenderer.spawnLanternHealPulse(this.state.player.x, this.state.player.z);
-      void this.persistSaveQuietly();
+      this.scheduleCheckpointSave(false);
       this.dialogueBox.openById(act.dialogueId);
     } else if (act.type === 'pot_broken') {
       soundEngine.playPotBreak();
@@ -380,7 +461,7 @@ class PranbhoomiApp {
       }
       const itemName = ITEMS_DATA[act.itemId].name;
       this.showToast(`Shattered clay pot — Found ${act.quantity}× ${itemName}!`);
-      void this.persistSaveQuietly();
+      this.scheduleCheckpointSave(false);
     } else if (act.type === 'start_boss_battle') {
       soundEngine.playUiSelect();
       this.dialogueBox.openById(act.dialogueId, () => {
@@ -464,12 +545,12 @@ class PranbhoomiApp {
     const outcome = finishedBattle.outcome;
     const enemyName = SPECIES_DATA[finishedBattle.enemy.speciesId].name;
 
-    // Brief dramatic beat before transitioning back to overworld
+    // Brief dramatic beat before transitioning back to overworld & saving post-combat
     window.setTimeout(() => {
       if (this.mode !== 'battle') return;
       this.battle = null;
       this.setMode('overworld');
-      void this.persistSaveQuietly();
+      this.scheduleCheckpointSave(true);
 
       if (wasBossBattle && (outcome === 'victory' || outcome === 'captured')) {
         soundEngine.playHealChime();
@@ -486,18 +567,68 @@ class PranbhoomiApp {
     }, 620);
   }
 
-  private async persistSaveQuietly(): Promise<void> {
+  /**
+   * Batches/debounces IndexedDB writes so saves only fire on zone transitions, post-combat,
+   * or explicit checkpoints—never mid-movement or mid-combat animation.
+   */
+  private scheduleCheckpointSave(immediate: boolean): void {
+    this.saveDirty = true;
+    if (this.saveDebounceTimer !== null) {
+      window.clearTimeout(this.saveDebounceTimer);
+      this.saveDebounceTimer = null;
+    }
+
+    if (immediate) {
+      void this.flushScheduledSave(true);
+      return;
+    }
+
+    this.saveDebounceTimer = window.setTimeout(() => {
+      this.saveDebounceTimer = null;
+      void this.flushScheduledSave(false);
+    }, 450);
+  }
+
+  private async flushScheduledSave(forceEvenIfMoving: boolean): Promise<void> {
+    if (!this.saveDirty) return;
+    if (!forceEvenIfMoving) {
+      const busyMoving = this.mode === 'overworld' && this.state.player.moving;
+      const busyAnimating = this.mode === 'battle' && this.battleRenderer.isAnimating();
+      if (busyMoving || busyAnimating || this.saveInFlight) {
+        if (this.saveDebounceTimer === null) {
+          this.saveDebounceTimer = window.setTimeout(() => {
+            this.saveDebounceTimer = null;
+            void this.flushScheduledSave(false);
+          }, 400);
+        }
+        return;
+      }
+    }
+    await this.persistSaveImmediate();
+  }
+
+  private async persistSaveImmediate(): Promise<void> {
+    if (this.saveDebounceTimer !== null) {
+      window.clearTimeout(this.saveDebounceTimer);
+      this.saveDebounceTimer = null;
+    }
+    this.saveDirty = false;
+    this.saveInFlight = true;
     try {
       await saveGame(this.state);
       this.existingSave = this.state;
       this.titleScreen.configureSaveState(this.state);
     } catch {
       // Ignore if private browsing blocks IDB
+    } finally {
+      this.saveInFlight = false;
     }
   }
 
   private showToast(message: string): void {
-    this.toastEl.textContent = message;
+    if (this.toastEl.textContent !== message) {
+      this.toastEl.textContent = message;
+    }
     this.toastEl.classList.remove('hidden');
     if (this.toastTimer !== null) {
       window.clearTimeout(this.toastTimer);
@@ -509,15 +640,26 @@ class PranbhoomiApp {
   }
 
   private bindInputListeners(): void {
+    let resizeRaf = 0;
     const handleViewportChange = (): void => {
-      this.configureCanvasDpr();
-      this.fitStageToViewport();
+      if (resizeRaf !== 0) return;
+      resizeRaf = requestAnimationFrame(() => {
+        resizeRaf = 0;
+        this.configureCanvasDpr();
+        this.fitStageToViewport();
+      });
     };
 
     window.addEventListener('resize', handleViewportChange);
     window.addEventListener('orientationchange', handleViewportChange);
     window.addEventListener('pranbhoomi:safe-insets', handleViewportChange);
     window.visualViewport?.addEventListener('resize', handleViewportChange);
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden && this.saveDirty) {
+        void this.persistSaveImmediate();
+      }
+    });
 
     window.addEventListener('keydown', (ev) => {
       // Allow typing inside Save JSON textarea without triggering hotkeys
@@ -530,6 +672,12 @@ class PranbhoomiApp {
       if (code === 'KeyM') {
         ev.preventDefault();
         this.handleToggleMute();
+        return;
+      }
+
+      if (code === 'KeyF') {
+        ev.preventDefault();
+        this.togglePerfOverlay();
         return;
       }
 
@@ -628,9 +776,9 @@ class PranbhoomiApp {
       let targetX = worldX;
       let targetZ = worldZ;
 
-      for (const prop of activeProps) {
+      for (let i = 0; i < activeProps.length; i++) {
+        const prop = activeProps[i];
         if (prop.interactRadius <= 0) continue;
-        // Bounding hit area covering prop sprite above its footZ
         const dx = Math.abs(worldX - prop.x);
         const dyTop = prop.z - logicalY;
         if (dx <= 54 && dyTop >= -18 && dyTop <= 190) {
@@ -689,21 +837,17 @@ class PranbhoomiApp {
       }
     }
 
-    return { dx, dz };
+    this.moveAxesOut.dx = dx;
+    this.moveAxesOut.dz = dz;
+    return this.moveAxesOut;
   }
 
   private frameLoop(nowMs: number): void {
+    const frameStartMs = performance.now();
     const rawDt = Math.max(0, (nowMs - this.lastFrameMs) / 1000);
     this.lastFrameMs = nowMs;
+    // Clamp deltaTime strictly to maxDt (0.05s) to prevent spiral-of-death physics/particle spikes
     const dt = Math.min(GAME_SPEC.maxDt, rawDt);
-
-    this.fpsFrames += 1;
-    this.fpsAccumSec += rawDt;
-    if (this.fpsAccumSec >= 0.5) {
-      this.fps = Math.round(this.fpsFrames / this.fpsAccumSec);
-      this.fpsFrames = 0;
-      this.fpsAccumSec = 0;
-    }
 
     if (this.blockedExitCooldown > 0) {
       this.blockedExitCooldown = Math.max(0, this.blockedExitCooldown - dt);
@@ -714,7 +858,7 @@ class PranbhoomiApp {
       this.overworldRenderer.render(this.ctx, this.state, null);
     } else if (this.mode === 'overworld') {
       const uiBlocking = this.dialogueBox.isOpen() || this.modals.isOpen();
-      const moveAxes = uiBlocking ? { dx: 0, dz: 0 } : this.readMovementAxes();
+      const moveAxes = uiBlocking ? ZERO_AXES : this.readMovementAxes();
 
       const stepRes = stepOverworld(this.state, moveAxes, dt);
       this.state = stepRes.state;
@@ -725,7 +869,7 @@ class PranbhoomiApp {
         this.clickWalkTarget = null;
         this.overworldRenderer.clearClickTarget();
         this.showToast(`Entered ${newZone.name} (${newZone.bengaliName})`);
-        void this.persistSaveQuietly();
+        this.scheduleCheckpointSave(true);
       } else if (stepRes.blockedExitMessageId && this.blockedExitCooldown <= 0) {
         this.blockedExitCooldown = 1.6;
         this.heldKeys.clear();
@@ -763,7 +907,25 @@ class PranbhoomiApp {
       );
     }
 
-    requestAnimationFrame((ts) => this.frameLoop(ts));
+    const workDoneMs = performance.now() - frameStartMs;
+    this.fpsFrames += 1;
+    this.fpsAccumSec += rawDt;
+    this.cpuAccumMs += workDoneMs;
+
+    // Update FPS & frame-time pill every 250 ms (dirty-checked)
+    if (this.fpsAccumSec >= 0.25) {
+      this.fps = Math.round(this.fpsFrames / this.fpsAccumSec);
+      this.frameIntervalMs = (this.fpsAccumSec * 1000) / Math.max(1, this.fpsFrames);
+      this.cpuWorkMs = this.cpuAccumMs / Math.max(1, this.fpsFrames);
+      this.fpsFrames = 0;
+      this.fpsAccumSec = 0;
+      this.cpuAccumMs = 0;
+      if (this.perfVisible) {
+        this.renderPerfPill();
+      }
+    }
+
+    requestAnimationFrame(this.boundFrameLoop);
   }
 
   private exposeTestHook(): void {
@@ -772,8 +934,11 @@ class PranbhoomiApp {
       getMode: () => this.mode,
       getBattle: () => this.battle,
       getFps: () => this.fps,
+      getFrameTimeMs: () => Number(this.frameIntervalMs.toFixed(2)),
+      getRenderDpr: () => this.currentDpr,
+      togglePerfOverlay: (force?: boolean) => this.togglePerfOverlay(force),
       getActiveVfx: () => this.battleRenderer.getActiveVfxId(),
-      forceSave: () => this.persistSaveQuietly(),
+      forceSave: () => this.persistSaveImmediate(),
       triggerWildBattle: (speciesId = 'jonakipoka', level = 4) => {
         if (this.state.party.length === 0) return;
         this.beginBattle({

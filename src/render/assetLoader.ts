@@ -88,8 +88,27 @@ function getIdleSiblingPath(normPath: string): string | null {
   return null;
 }
 
+export type GlowStampKind =
+  | 'shadow'
+  | 'gold'
+  | 'flame'
+  | 'cyan'
+  | 'violet'
+  | 'stormSky'
+  | 'mistBand'
+  | 'stormVignette'
+  | 'reedPatch'
+  | 'surSlash'
+  | 'brassVessel';
+
+const MAX_PRESCALED_CACHE_ENTRIES = 96;
+
 export class AssetLoader {
   private images = new Map<string, HTMLImageElement>();
+  private prescaledBackdrops = new Map<string, HTMLCanvasElement>();
+  private prescaledSprites = new Map<string, HTMLCanvasElement>();
+  private hitFlashMasks = new Map<string, HTMLCanvasElement>();
+  private glowStamps = new Map<GlowStampKind, HTMLCanvasElement>();
   private fallbacks = new Map<string, HTMLCanvasElement>();
   private fallbackDataUrls = new Map<string, string>();
   private metrics = new Map<string, AssetMetrics>();
@@ -97,8 +116,43 @@ export class AssetLoader {
   private manifestLoaded = false;
   private presentInManifest = new Set<string>();
   private pendingQuotaSet = new Set<string>();
+  private renderDpr = 1.25;
+
+  public setRenderDpr(dpr: number): void {
+    const capped = Math.min(1.5, Math.max(1, dpr || 1));
+    if (Math.abs(capped - this.renderDpr) > 0.08) {
+      this.renderDpr = capped;
+      this.prescaledSprites.clear();
+      this.hitFlashMasks.clear();
+    }
+  }
+
+  public getRenderDpr(): number {
+    return this.renderDpr;
+  }
 
   public async preloadAll(onProgress?: (loaded: number, total: number) => void): Promise<void> {
+    if (typeof window !== 'undefined') {
+      this.renderDpr = Math.min(1.5, Math.max(1, window.devicePixelRatio || 1));
+      // Pre-bake reusable radial/linear glow stamps once outside rAF
+      const kinds: GlowStampKind[] = [
+        'shadow',
+        'gold',
+        'flame',
+        'cyan',
+        'violet',
+        'stormSky',
+        'mistBand',
+        'stormVignette',
+        'reedPatch',
+        'surSlash',
+        'brassVessel',
+      ];
+      for (const k of kinds) {
+        this.getGlowStamp(k);
+      }
+    }
+
     await this.loadManifest();
 
     const pathsToLoad = this.manifestLoaded
@@ -254,6 +308,18 @@ export class AssetLoader {
             footYRatio: isBackdrop ? 1.0 : 0.95,
           });
         }
+        // Pre-scale 1344x756 backdrops once into exact 1280x720 logical offscreen canvas
+        if ((path.includes('/ow_') || path.includes('/arena_')) && typeof document !== 'undefined') {
+          const bdCanvas = document.createElement('canvas');
+          bdCanvas.width = 1280;
+          bdCanvas.height = 720;
+          const bCtx = bdCanvas.getContext('2d', { alpha: false });
+          if (bCtx) {
+            bCtx.imageSmoothingEnabled = true;
+            bCtx.drawImage(img, 0, 0, 1280, 720);
+            this.prescaledBackdrops.set(path, bdCanvas);
+          }
+        }
         this.pending.delete(path);
         resolve();
       };
@@ -299,8 +365,19 @@ export class AssetLoader {
     return !this.images.has(path);
   }
 
+  private resolveEffectivePath(rawPath: string): string {
+    const path = normalizeKey(rawPath);
+    if (this.images.has(path)) return path;
+    const idleSibling = getIdleSiblingPath(path);
+    if (idleSibling && this.images.has(idleSibling)) return idleSibling;
+    return idleSibling ?? path;
+  }
+
   public getAsset(rawPath: string): DrawableAsset {
     const path = normalizeKey(rawPath);
+    const prescaledBd = this.prescaledBackdrops.get(path);
+    if (prescaledBd) return prescaledBd;
+
     const loaded = this.images.get(path);
     if (loaded) return loaded;
 
@@ -316,6 +393,200 @@ export class AssetLoader {
     }
 
     return this.ensureFallbackCanvas(idleSibling ?? path);
+  }
+
+  /**
+   * Returns a compact pre-scaled offscreen canvas matching the quantized target render height
+   * (scaled by capped DPR <= 1.5), avoiding 969x949 -> 140px texture downscaling every frame!
+   */
+  public getPrescaledSprite(rawPath: string, logicalW: number, logicalH: number): DrawableAsset {
+    const src = this.getAsset(rawPath);
+    if (typeof document === 'undefined') return src;
+
+    const effKey = this.resolveEffectivePath(rawPath);
+    const targetPxH = Math.max(24, Math.ceil((logicalH * this.renderDpr) / 16) * 16);
+    const srcW = src.width || 512;
+    const srcH = src.height || 512;
+
+    // Skip pre-scale if source is already smaller or nearly identical to target pixel height
+    if (srcH <= targetPxH * 1.18) {
+      return src;
+    }
+
+    const aspect = logicalW > 0 && logicalH > 0 ? logicalW / logicalH : srcW / Math.max(1, srcH);
+    const targetPxW = Math.max(16, Math.round(targetPxH * aspect));
+    const cacheKey = `${effKey}@${targetPxW}x${targetPxH}`;
+
+    let cached = this.prescaledSprites.get(cacheKey);
+    if (cached) return cached;
+
+    if (this.prescaledSprites.size >= MAX_PRESCALED_CACHE_ENTRIES) {
+      const oldestKey = this.prescaledSprites.keys().next().value;
+      if (oldestKey) this.prescaledSprites.delete(oldestKey);
+    }
+
+    cached = document.createElement('canvas');
+    cached.width = targetPxW;
+    cached.height = targetPxH;
+    const cCtx = cached.getContext('2d');
+    if (cCtx) {
+      cCtx.imageSmoothingEnabled = true;
+      cCtx.drawImage(src, 0, 0, targetPxW, targetPxH);
+    }
+    this.prescaledSprites.set(cacheKey, cached);
+    return cached;
+  }
+
+  /**
+   * Returns a pre-baked warm white-gold hit-flash silhouette matching getPrescaledSprite,
+   * replacing expensive software `ctx.filter = brightness(...)` calls inside combat frames!
+   */
+  public getHitFlashMask(rawPath: string, logicalW: number, logicalH: number): DrawableAsset {
+    const baseSprite = this.getPrescaledSprite(rawPath, logicalW, logicalH);
+    if (typeof document === 'undefined') return baseSprite;
+
+    const effKey = this.resolveEffectivePath(rawPath);
+    const w = Math.max(16, baseSprite.width || Math.round(logicalW));
+    const h = Math.max(16, baseSprite.height || Math.round(logicalH));
+    const maskKey = `${effKey}#flash@${w}x${h}`;
+
+    let mask = this.hitFlashMasks.get(maskKey);
+    if (mask) return mask;
+
+    if (this.hitFlashMasks.size >= 32) {
+      const oldest = this.hitFlashMasks.keys().next().value;
+      if (oldest) this.hitFlashMasks.delete(oldest);
+    }
+
+    mask = document.createElement('canvas');
+    mask.width = w;
+    mask.height = h;
+    const mCtx = mask.getContext('2d');
+    if (mCtx) {
+      mCtx.drawImage(baseSprite, 0, 0, w, h);
+      mCtx.globalCompositeOperation = 'source-in';
+      mCtx.fillStyle = '#fff3cf';
+      mCtx.fillRect(0, 0, w, h);
+    }
+    this.hitFlashMasks.set(maskKey, mask);
+    return mask;
+  }
+
+  /**
+   * Pre-baked radial & linear gradient stamps created once outside rAF so renderers & VFX
+   * execute zero createRadialGradient / createLinearGradient allocations per frame.
+   */
+  public getGlowStamp(kind: GlowStampKind): HTMLCanvasElement {
+    let stamp = this.glowStamps.get(kind);
+    if (stamp) return stamp;
+
+    stamp = document.createElement('canvas');
+    if (kind === 'stormSky' || kind === 'stormVignette' || kind === 'mistBand' || kind === 'reedPatch') {
+      stamp.width = 16;
+      stamp.height = 128;
+      const ctx = stamp.getContext('2d')!;
+      const g = ctx.createLinearGradient(0, 0, 0, 128);
+      if (kind === 'stormSky') {
+        g.addColorStop(0, 'rgba(14, 8, 28, 0.72)');
+        g.addColorStop(1, 'rgba(42, 12, 28, 0.42)');
+      } else if (kind === 'stormVignette') {
+        g.addColorStop(0, 'rgba(24, 10, 38, 0.36)');
+        g.addColorStop(1, 'rgba(24, 10, 38, 0)');
+      } else if (kind === 'mistBand') {
+        g.addColorStop(0, 'rgba(210, 240, 232, 0)');
+        g.addColorStop(0.5, 'rgba(210, 240, 232, 0.12)');
+        g.addColorStop(1, 'rgba(210, 240, 232, 0)');
+      } else {
+        g.addColorStop(0, 'rgba(104, 210, 146, 0.06)');
+        g.addColorStop(0.5, 'rgba(104, 210, 146, 0.14)');
+        g.addColorStop(1, 'rgba(104, 210, 146, 0.05)');
+      }
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, 16, 128);
+    } else if (kind === 'surSlash') {
+      stamp.width = 256;
+      stamp.height = 144;
+      const ctx = stamp.getContext('2d')!;
+      const slashGrad = ctx.createLinearGradient(0, 144 * 0.65, 256, 144 * 0.25);
+      slashGrad.addColorStop(0, 'rgba(180, 58, 32, 0)');
+      slashGrad.addColorStop(0.25, 'rgba(218, 108, 38, 0.78)');
+      slashGrad.addColorStop(0.5, 'rgba(255, 234, 165, 0.95)');
+      slashGrad.addColorStop(0.75, 'rgba(218, 108, 38, 0.78)');
+      slashGrad.addColorStop(1, 'rgba(180, 58, 32, 0)');
+      ctx.fillStyle = slashGrad;
+      ctx.beginPath();
+      ctx.moveTo(0, 144 * 0.58);
+      ctx.lineTo(256, 144 * 0.26);
+      ctx.lineTo(256, 144 * 0.42);
+      ctx.lineTo(0, 144 * 0.74);
+      ctx.closePath();
+      ctx.fill();
+    } else if (kind === 'brassVessel') {
+      stamp.width = 64;
+      stamp.height = 64;
+      const ctx = stamp.getContext('2d')!;
+      ctx.translate(32, 34);
+      const brass = ctx.createRadialGradient(-6, -6, 3, 0, 0, 24);
+      brass.addColorStop(0, '#fff2ba');
+      brass.addColorStop(0.45, '#e2a642');
+      brass.addColorStop(1, '#7c4816');
+      ctx.fillStyle = brass;
+      ctx.strokeStyle = '#241409';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(0, 2, 18, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#f0be59';
+      ctx.beginPath();
+      ctx.roundRect(-9, -20, 18, 7, 3);
+      ctx.fill();
+      ctx.stroke();
+    } else {
+      stamp.width = 128;
+      stamp.height = 128;
+      const ctx = stamp.getContext('2d')!;
+      const g = ctx.createRadialGradient(64, 64, kind === 'shadow' ? 8 : 4, 64, 64, 64);
+      if (kind === 'shadow') {
+        // Two-Layer AO Contact Shadow pre-baked into single stamp!
+        g.addColorStop(0, 'rgba(8, 5, 12, 0.72)');
+        g.addColorStop(0.48, 'rgba(8, 5, 12, 0.52)');
+        g.addColorStop(0.68, 'rgba(10, 7, 14, 0.22)');
+        g.addColorStop(1, 'rgba(10, 7, 14, 0)');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(64, 64, 64, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (kind === 'gold') {
+        g.addColorStop(0, 'rgba(255, 232, 148, 0.85)');
+        g.addColorStop(0.5, 'rgba(245, 164, 56, 0.36)');
+        g.addColorStop(1, 'rgba(245, 164, 56, 0)');
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, 128, 128);
+      } else if (kind === 'flame') {
+        g.addColorStop(0, 'rgba(255, 242, 180, 0.92)');
+        g.addColorStop(0.48, 'rgba(255, 112, 28, 0.62)');
+        g.addColorStop(1, 'rgba(255, 80, 16, 0)');
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, 128, 128);
+      } else if (kind === 'cyan') {
+        g.addColorStop(0, 'rgba(255, 252, 205, 0.95)');
+        g.addColorStop(0.45, 'rgba(76, 232, 252, 0.7)');
+        g.addColorStop(1, 'rgba(76, 232, 252, 0)');
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, 128, 128);
+      } else {
+        // violet
+        g.addColorStop(0, 'rgba(186, 72, 255, 0.75)');
+        g.addColorStop(0.58, 'rgba(54, 18, 82, 0.45)');
+        g.addColorStop(1, 'rgba(36, 12, 56, 0)');
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, 128, 128);
+      }
+    }
+
+    this.glowStamps.set(kind, stamp);
+    return stamp;
   }
 
   /**

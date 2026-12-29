@@ -59,12 +59,17 @@ public class MainActivity extends Activity {
         FrameLayout root = new FrameLayout(this);
         root.setBackgroundColor(Color.parseColor("#0c0e14"));
 
+        WebView.setWebContentsDebuggingEnabled(false);
+
         webView = new WebView(this);
         webView.setBackgroundColor(Color.parseColor("#0c0e14"));
         webView.setLayerType(View.LAYER_TYPE_HARDWARE, null);
         webView.setOverScrollMode(View.OVER_SCROLL_NEVER);
         webView.setVerticalScrollBarEnabled(false);
         webView.setHorizontalScrollBarEnabled(false);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            webView.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, true);
+        }
 
         WebSettings settings = webView.getSettings();
         settings.setJavaScriptEnabled(true);
@@ -112,7 +117,7 @@ public class MainActivity extends Activity {
                     WebResourceResponse resp = new WebResourceResponse(mime, encoding, stream);
                     Map<String, String> headers = new HashMap<>();
                     headers.put("Access-Control-Allow-Origin", "https://" + APP_HOST);
-                    headers.put("Cache-Control", "no-cache");
+                    headers.put("Cache-Control", "max-age=3600");
                     resp.setResponseHeaders(headers);
                     resp.setStatusCodeAndReasonPhrase(200, "OK");
                     return resp;
@@ -124,7 +129,7 @@ public class MainActivity extends Activity {
             @Override
             public void onPageFinished(WebView view, String url) {
                 super.onPageFinished(view, url);
-                pushSafeInsetsToWebView();
+                pushSafeInsetsToWebView(true);
             }
         });
 
@@ -156,11 +161,23 @@ public class MainActivity extends Activity {
                     }
                 }
 
-                safeLeftPx = left / density;
-                safeRightPx = right / density;
-                safeTopPx = top / density;
-                safeBottomPx = bottom / density;
-                pushSafeInsetsToWebView();
+                float nextLeft = left / density;
+                float nextRight = right / density;
+                float nextTop = top / density;
+                float nextBottom = bottom / density;
+                boolean changed =
+                    Math.abs(nextLeft - safeLeftPx) > 0.5f ||
+                    Math.abs(nextRight - safeRightPx) > 0.5f ||
+                    Math.abs(nextTop - safeTopPx) > 0.5f ||
+                    Math.abs(nextBottom - safeBottomPx) > 0.5f;
+
+                if (changed) {
+                    safeLeftPx = nextLeft;
+                    safeRightPx = nextRight;
+                    safeTopPx = nextTop;
+                    safeBottomPx = nextBottom;
+                    pushSafeInsetsToWebView(false);
+                }
                 return insets;
             }
         });
@@ -169,8 +186,11 @@ public class MainActivity extends Activity {
         webView.loadUrl(ENTRY_URL);
     }
 
-    private void pushSafeInsetsToWebView() {
+    private void pushSafeInsetsToWebView(boolean force) {
         if (webView == null) return;
+        if (!force && safeTopPx == 0f && safeRightPx == 0f && safeBottomPx == 0f && safeLeftPx == 0f) {
+            return;
+        }
         final String js = String.format(
             Locale.US,
             "(function(){var r=document.documentElement;if(!r)return;" +

@@ -70,7 +70,7 @@ body {
   flex-shrink: 0;
   background: #10131c;
   overflow: hidden;
-  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.8), 0 0 0 2px rgba(222, 176, 87, 0.35);
+  border: 1.5px solid rgba(222, 176, 87, 0.38);
   transform-origin: center center;
 }
 
@@ -105,15 +105,13 @@ body {
   display: none !important;
 }
 
-/* Shared Alpona & Terracotta Panel Frame */
+/* Shared Alpona & Terracotta Panel Frame (lightweight border, no expensive multi-layer blur shadows over live canvas) */
 .alpona-panel {
   background: linear-gradient(165deg, rgba(31, 24, 32, 0.94) 0%, rgba(17, 19, 28, 0.96) 100%);
   border: 2px solid var(--brass-gold);
   border-radius: 12px;
-  box-shadow:
-    0 8px 24px rgba(0, 0, 0, 0.6),
-    inset 0 0 0 2px rgba(142, 53, 34, 0.55),
-    inset 0 1px 0 rgba(250, 224, 158, 0.35);
+  outline: 1px solid rgba(142, 53, 34, 0.65);
+  outline-offset: -4px;
 }
 
 .serif-title {
@@ -137,8 +135,7 @@ body {
   font-size: 13.5px;
   cursor: pointer;
   touch-action: manipulation;
-  transition: transform 0.08s ease, filter 0.12s ease, border-color 0.12s ease;
-  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.45);
+  transition: transform 0.08s ease, border-color 0.12s ease;
 }
 
 .pran-btn:hover:not(:disabled) {
@@ -609,25 +606,27 @@ body {
 }
 
 .sur-awaken-btn {
-  padding: 3px 10px;
+  min-height: 32px;
+  padding: 4px 12px;
   border-radius: 999px;
-  font-size: 11px;
+  font-size: 11.5px;
   font-weight: 800;
   border: 1.5px solid #fff0a8;
   background: linear-gradient(90deg, #d8891c, #f5c344);
   color: #1c1006;
   cursor: pointer;
+  will-change: transform;
   animation: surPulse 1.3s infinite ease-in-out;
 }
 
 .sur-awaken-btn.armed {
   background: linear-gradient(90deg, #ffdf72, #ffffff);
-  box-shadow: 0 0 14px rgba(255, 214, 92, 0.95);
+  border-color: #ffffff;
 }
 
 @keyframes surPulse {
-  0%, 100% { box-shadow: 0 0 4px rgba(247, 198, 72, 0.55); }
-  50% { box-shadow: 0 0 14px rgba(247, 198, 72, 0.95); }
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.045); }
 }
 
 /* Status & Stat Stage Pills */
@@ -994,13 +993,12 @@ body {
   color: var(--text-muted);
 }
 
-/* Modal Backdrop & Card */
+/* Modal Backdrop & Card (no backdrop-filter blur over live 60 fps canvas) */
 .modal-backdrop {
   position: absolute;
   inset: 0;
   z-index: 65;
-  background: rgba(8, 9, 15, 0.78);
-  backdrop-filter: blur(3px);
+  background: rgba(8, 9, 15, 0.88);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1230,8 +1228,8 @@ body {
   padding: 8px;
   cursor: pointer;
   touch-action: manipulation;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.65);
-  transition: transform 0.08s ease, filter 0.12s ease, box-shadow 0.15s ease;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.5);
+  transition: transform 0.08s ease, filter 0.12s ease;
 }
 
 .touch-interact-btn.ready {
@@ -1256,4 +1254,33 @@ body {
   font-weight: 800;
   text-align: center;
   line-height: 1.15;
+}
+
+/* ==========================================================================
+   LIGHTWEIGHT TOGGLEABLE PERF COUNTER PILL (FPS + FRAME TIME MS + DPR)
+   ========================================================================== */
+.perf-debug-pill {
+  position: absolute;
+  top: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 82;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: rgba(10, 14, 22, 0.92);
+  border: 1px solid rgba(110, 247, 168, 0.65);
+  color: #8affc1;
+  font-family: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+  font-size: 11.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.perf-debug-pill.warn {
+  border-color: rgba(247, 198, 72, 0.8);
+  color: #ffe07d;
 }

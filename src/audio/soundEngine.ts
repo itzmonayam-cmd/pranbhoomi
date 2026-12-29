@@ -1,5 +1,7 @@
 // Procedural Bengali Web Audio Synthesizer — Zero external audio files.
 // Routes all voices through a shared DynamicsCompressorNode (threshold = -14 dB, ratio = 6:1, masterGain = 0.72).
+// Optimized for Mobile WebView: persistent ambient rain bed, strict onended .disconnect() cleanup,
+// simultaneous voice cap, and sample-accurate Web Audio timeline scheduling (zero setTimeout SFX).
 
 export type ElementSoundType =
   | 'Agni'
@@ -13,6 +15,9 @@ export type ElementSoundType =
 
 export type MusicScene = 'none' | 'title' | 'overworld' | 'battle' | 'boss';
 
+const MAX_ACTIVE_VOICES = 14;
+const ESSENTIAL_VOICE_HEADROOM = 4;
+
 export class SoundEngine {
   private ctx: AudioContext | null = null;
   private compressor: DynamicsCompressorNode | null = null;
@@ -24,9 +29,11 @@ export class SoundEngine {
 
   private muted = false;
   private unlocked = false;
+  private visibilityBound = false;
   private scene: MusicScene = 'none';
   private motifTimer: number | null = null;
   private motifStep = 0;
+  private activeVoices = 0;
 
   // Bhatiyali / Baul-inspired Bengali folk pentatonic scale frequencies (Sa, Re, Ga, Pa, Dha, high Sa)
   private readonly overworldScale = [196.0, 220.0, 246.94, 293.66, 329.63, 392.0, 440.0];
@@ -35,6 +42,10 @@ export class SoundEngine {
 
   public isMuted(): boolean {
     return this.muted;
+  }
+
+  public getActiveVoiceCount(): number {
+    return this.activeVoices;
   }
 
   public setMuted(mute: boolean): void {
@@ -53,12 +64,14 @@ export class SoundEngine {
 
   public unlock(): void {
     if (typeof window === 'undefined') return;
-    const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    const AudioCtx =
+      window.AudioContext ||
+      (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
     if (!AudioCtx) return;
 
     if (!this.ctx) {
       try {
-        this.ctx = new AudioCtx();
+        this.ctx = new AudioCtx({ latencyHint: 'interactive' });
         this.compressor = this.ctx.createDynamicsCompressor();
         this.compressor.threshold.value = -14;
         this.compressor.knee.value = 12;
@@ -74,17 +87,33 @@ export class SoundEngine {
 
         this.noiseBuffer = this.buildNoiseBuffer(this.ctx, 2.0);
         this.startRainBed();
+        this.bindVisibilityLifecycle();
       } catch {
         return;
       }
     }
 
-    if (this.ctx.state === 'suspended') {
+    if (this.ctx.state === 'suspended' && (typeof document === 'undefined' || !document.hidden)) {
       void this.ctx.resume();
     }
     this.unlocked = true;
     this.updateRainLevel();
     this.ensureMotifLoop();
+  }
+
+  private bindVisibilityLifecycle(): void {
+    if (this.visibilityBound || typeof document === 'undefined') return;
+    this.visibilityBound = true;
+    document.addEventListener('visibilitychange', () => {
+      if (!this.ctx) return;
+      if (document.hidden) {
+        if (this.ctx.state === 'running') {
+          void this.ctx.suspend();
+        }
+      } else if (this.unlocked && this.ctx.state === 'suspended') {
+        void this.ctx.resume();
+      }
+    });
   }
 
   public setScene(scene: MusicScene): void {
@@ -93,6 +122,28 @@ export class SoundEngine {
     this.motifStep = 0;
     this.updateRainLevel();
     this.ensureMotifLoop();
+  }
+
+  private canSpawnVoice(essential = false): boolean {
+    const cap = essential ? MAX_ACTIVE_VOICES + ESSENTIAL_VOICE_HEADROOM : MAX_ACTIVE_VOICES;
+    return this.activeVoices < cap;
+  }
+
+  private registerVoice(primary: AudioScheduledSourceNode, nodesToDisconnect: AudioNode[]): void {
+    this.activeVoices += 1;
+    let cleaned = false;
+    primary.onended = () => {
+      if (cleaned) return;
+      cleaned = true;
+      this.activeVoices = Math.max(0, this.activeVoices - 1);
+      for (let i = 0; i < nodesToDisconnect.length; i++) {
+        try {
+          nodesToDisconnect[i].disconnect();
+        } catch {
+          // Ignore already-disconnected nodes
+        }
+      }
+    };
   }
 
   private buildNoiseBuffer(ctx: AudioContext, seconds: number): AudioBuffer {
@@ -151,6 +202,8 @@ export class SoundEngine {
       target = 0.055;
       cutoff = 1450;
     }
+    this.rainFilter.frequency.cancelScheduledValues(now);
+    this.rainGain.gain.cancelScheduledValues(now);
     this.rainFilter.frequency.setTargetAtTime(cutoff, now, 0.25);
     this.rainGain.gain.setTargetAtTime(target, now, 0.3);
   }
@@ -167,12 +220,13 @@ export class SoundEngine {
 
     this.motifTimer = window.setInterval(() => {
       if (!this.ctx || !this.compressor || this.muted || this.ctx.state !== 'running') return;
+      if (typeof document !== 'undefined' && document.hidden) return;
       this.tickMotif();
     }, intervalMs);
   }
 
   private tickMotif(): void {
-    if (!this.ctx || !this.compressor) return;
+    if (!this.ctx || !this.compressor || !this.canSpawnVoice(false)) return;
     const step = this.motifStep++;
 
     if (this.scene === 'overworld' || this.scene === 'title') {
@@ -180,7 +234,6 @@ export class SoundEngine {
       const pattern = [0, 3, -1, 4, 2, -1, 5, 3, 1, -1, 3, 0, -1, -1, 2, 3];
       const idx = pattern[step % pattern.length];
       if (step % 8 === 0) {
-        // Soft drone Sa root hum
         this.playEktaraPluck(this.overworldScale[0] * 0.5, 0.055, 1.3, true);
       }
       if (idx >= 0) {
@@ -213,7 +266,7 @@ export class SoundEngine {
   }
 
   private playEktaraPluck(freq: number, gainPeak: number, dur: number, pitchBend: boolean): void {
-    if (!this.ctx || !this.compressor) return;
+    if (!this.ctx || !this.compressor || !this.canSpawnVoice(false)) return;
     const now = this.ctx.currentTime;
 
     const osc = this.ctx.createOscillator();
@@ -250,34 +303,36 @@ export class SoundEngine {
     filter.connect(env);
     env.connect(this.compressor);
 
+    this.registerVoice(osc, [osc, harmonic, harmGain, filter, env]);
     osc.start(now);
     harmonic.start(now);
     osc.stop(now + dur + 0.03);
     harmonic.stop(now + dur + 0.03);
   }
 
-  private playDholPulse(baseFreq: number, peak: number, dur: number): void {
-    if (!this.ctx || !this.compressor) return;
-    const now = this.ctx.currentTime;
+  private playDholPulse(baseFreq: number, peak: number, dur: number, offsetSec = 0): void {
+    if (!this.ctx || !this.compressor || !this.canSpawnVoice(true)) return;
+    const t0 = this.ctx.currentTime + offsetSec;
     const osc = this.ctx.createOscillator();
     osc.type = 'sine';
-    osc.frequency.setValueAtTime(baseFreq * 1.75, now);
-    osc.frequency.exponentialRampToValueAtTime(baseFreq, now + 0.055);
-    osc.frequency.exponentialRampToValueAtTime(baseFreq * 0.72, now + dur);
+    osc.frequency.setValueAtTime(baseFreq * 1.75, t0);
+    osc.frequency.exponentialRampToValueAtTime(baseFreq, t0 + 0.055);
+    osc.frequency.exponentialRampToValueAtTime(baseFreq * 0.72, t0 + dur);
 
     const env = this.ctx.createGain();
-    env.gain.setValueAtTime(0.0001, now);
-    env.gain.linearRampToValueAtTime(peak, now + 0.008);
-    env.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+    env.gain.setValueAtTime(0.0001, t0);
+    env.gain.linearRampToValueAtTime(peak, t0 + 0.008);
+    env.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
 
     osc.connect(env);
     env.connect(this.compressor);
-    osc.start(now);
-    osc.stop(now + dur + 0.02);
+    this.registerVoice(osc, [osc, env]);
+    osc.start(t0);
+    osc.stop(t0 + dur + 0.02);
   }
 
   private playTablaTap(freq: number, peak: number): void {
-    if (!this.ctx || !this.compressor) return;
+    if (!this.ctx || !this.compressor || !this.canSpawnVoice(false)) return;
     const now = this.ctx.currentTime;
     const osc = this.ctx.createOscillator();
     osc.type = 'triangle';
@@ -291,6 +346,7 @@ export class SoundEngine {
 
     osc.connect(env);
     env.connect(this.compressor);
+    this.registerVoice(osc, [osc, env]);
     osc.start(now);
     osc.stop(now + 0.11);
   }
@@ -298,7 +354,7 @@ export class SoundEngine {
   // --- UI & Battle Feedback SFX ---
 
   public playUiHover(): void {
-    if (!this.ready() || !this.ctx || !this.compressor) return;
+    if (!this.ready() || !this.ctx || !this.compressor || !this.canSpawnVoice(false)) return;
     const now = this.ctx.currentTime;
     const osc = this.ctx.createOscillator();
     osc.type = 'sine';
@@ -312,12 +368,13 @@ export class SoundEngine {
 
     osc.connect(env);
     env.connect(this.compressor);
+    this.registerVoice(osc, [osc, env]);
     osc.start(now);
     osc.stop(now + 0.06);
   }
 
   public playUiSelect(): void {
-    if (!this.ready() || !this.ctx || !this.compressor) return;
+    if (!this.ready() || !this.ctx || !this.compressor || !this.canSpawnVoice(true)) return;
     const now = this.ctx.currentTime;
     // Crisp brass bell + wood click
     const carrier = this.ctx.createOscillator();
@@ -342,6 +399,7 @@ export class SoundEngine {
     carrier.connect(env);
     env.connect(this.compressor);
 
+    this.registerVoice(carrier, [carrier, mod, modGain, env]);
     carrier.start(now);
     mod.start(now);
     carrier.stop(now + 0.2);
@@ -350,10 +408,11 @@ export class SoundEngine {
 
   public playBattleStart(isBoss = false): void {
     if (!this.ready() || !this.ctx || !this.compressor) return;
-    // Deep resonant Dhol/Tabla low-end pulse + temple brass gong
-    this.playDholPulse(isBoss ? 58 : 72, 0.28, 0.45);
-    setTimeout(() => this.playDholPulse(isBoss ? 65 : 84, 0.24, 0.4), 130);
+    // Deep resonant Dhol/Tabla low-end pulse + temple brass gong (sample-accurate timeline)
+    this.playDholPulse(isBoss ? 58 : 72, 0.28, 0.45, 0);
+    this.playDholPulse(isBoss ? 65 : 84, 0.24, 0.4, 0.13);
 
+    if (!this.canSpawnVoice(true)) return;
     const now = this.ctx.currentTime;
     const gong = this.ctx.createOscillator();
     const gongMod = this.ctx.createOscillator();
@@ -374,6 +433,7 @@ export class SoundEngine {
     modGain.connect(gong.frequency);
     gong.connect(env);
     env.connect(this.compressor);
+    this.registerVoice(gong, [gong, gongMod, modGain, env]);
     gong.start(now);
     gongMod.start(now);
     gong.stop(now + 1.0);
@@ -385,8 +445,9 @@ export class SoundEngine {
     // Sacred Alpona awakening: deep Dhol thump + rising golden pentatonic chime cascade
     this.playDholPulse(64, 0.3, 0.5);
     const notes = [293.66, 369.99, 440.0, 587.33, 739.99];
-    notes.forEach((freq, idx) => {
-      if (!this.ctx || !this.compressor) return;
+    for (let idx = 0; idx < notes.length; idx++) {
+      if (!this.ctx || !this.compressor || !this.canSpawnVoice(true)) break;
+      const freq = notes[idx];
       const t = this.ctx.currentTime + idx * 0.055;
       const osc = this.ctx.createOscillator();
       osc.type = 'triangle';
@@ -404,17 +465,19 @@ export class SoundEngine {
       osc.connect(env);
       shimmer.connect(env);
       env.connect(this.compressor);
+      this.registerVoice(osc, [osc, shimmer, env]);
       osc.start(t);
       shimmer.start(t);
       osc.stop(t + 0.45);
       shimmer.stop(t + 0.45);
-    });
+    }
   }
 
   public playPotBreak(): void {
     if (!this.ready() || !this.ctx || !this.compressor || !this.noiseBuffer) return;
     const now = this.ctx.currentTime;
     this.playDholPulse(115, 0.22, 0.16);
+    if (!this.canSpawnVoice(true)) return;
 
     const noise = this.ctx.createBufferSource();
     noise.buffer = this.noiseBuffer;
@@ -430,6 +493,7 @@ export class SoundEngine {
     noise.connect(filter);
     filter.connect(env);
     env.connect(this.compressor);
+    this.registerVoice(noise, [noise, filter, env]);
     noise.start(now);
     noise.stop(now + 0.24);
   }
@@ -437,8 +501,9 @@ export class SoundEngine {
   public playHealChime(): void {
     if (!this.ready() || !this.ctx || !this.compressor) return;
     const notes = [392.0, 493.88, 587.33, 783.99];
-    notes.forEach((f, i) => {
-      if (!this.ctx || !this.compressor) return;
+    for (let i = 0; i < notes.length; i++) {
+      if (!this.ctx || !this.compressor || !this.canSpawnVoice(true)) break;
+      const f = notes[i];
       const t = this.ctx.currentTime + i * 0.07;
       const osc = this.ctx.createOscillator();
       osc.type = 'sine';
@@ -449,13 +514,14 @@ export class SoundEngine {
       env.gain.exponentialRampToValueAtTime(0.0001, t + 0.35);
       osc.connect(env);
       env.connect(this.compressor);
+      this.registerVoice(osc, [osc, env]);
       osc.start(t);
       osc.stop(t + 0.38);
-    });
+    }
   }
 
   public playPranKoshThrow(): void {
-    if (!this.ready() || !this.ctx || !this.compressor) return;
+    if (!this.ready() || !this.ctx || !this.compressor || !this.canSpawnVoice(true)) return;
     const now = this.ctx.currentTime;
     const osc = this.ctx.createOscillator();
     osc.type = 'sine';
@@ -468,12 +534,13 @@ export class SoundEngine {
     env.gain.exponentialRampToValueAtTime(0.0001, now + 0.4);
     osc.connect(env);
     env.connect(this.compressor);
+    this.registerVoice(osc, [osc, env]);
     osc.start(now);
     osc.stop(now + 0.42);
   }
 
   public playPranKoshShake(shakeIndex: number): void {
-    if (!this.ready() || !this.ctx || !this.compressor) return;
+    if (!this.ready() || !this.ctx || !this.compressor || !this.canSpawnVoice(true)) return;
     const now = this.ctx.currentTime;
     const base = 420 + shakeIndex * 55;
     const osc = this.ctx.createOscillator();
@@ -486,6 +553,7 @@ export class SoundEngine {
     env.gain.exponentialRampToValueAtTime(0.0001, now + 0.16);
     osc.connect(env);
     env.connect(this.compressor);
+    this.registerVoice(osc, [osc, env]);
     osc.start(now);
     osc.stop(now + 0.18);
   }
@@ -494,7 +562,7 @@ export class SoundEngine {
     if (!this.ready() || !this.ctx || !this.compressor) return;
     if (caught) {
       this.playHealChime();
-    } else {
+    } else if (this.canSpawnVoice(true)) {
       const now = this.ctx.currentTime;
       const osc = this.ctx.createOscillator();
       osc.type = 'sawtooth';
@@ -505,6 +573,7 @@ export class SoundEngine {
       env.gain.exponentialRampToValueAtTime(0.0001, now + 0.28);
       osc.connect(env);
       env.connect(this.compressor);
+      this.registerVoice(osc, [osc, env]);
       osc.start(now);
       osc.stop(now + 0.3);
     }
@@ -512,7 +581,10 @@ export class SoundEngine {
 
   // --- Elemental Move Synths ---
 
-  public playMoveSynth(element: ElementSoundType | string, effectiveness: 'super' | 'resist' | 'neutral' = 'neutral'): void {
+  public playMoveSynth(
+    element: ElementSoundType | string,
+    effectiveness: 'super' | 'resist' | 'neutral' = 'neutral'
+  ): void {
     if (!this.ready() || !this.ctx || !this.compressor) return;
 
     switch (element) {
@@ -537,17 +609,18 @@ export class SoundEngine {
         break;
     }
 
+    // Schedule impact hit directly on the AudioContext clock (+0.14s) — zero setTimeout jitter
     if (effectiveness === 'super') {
-      setTimeout(() => this.playSuperEffectiveHit(), 140);
+      this.playSuperEffectiveHit(0.14);
     } else if (effectiveness === 'resist') {
-      setTimeout(() => this.playDholPulse(95, 0.12, 0.14), 140);
+      this.playDholPulse(95, 0.12, 0.14, 0.14);
     } else {
-      setTimeout(() => this.playDholPulse(82, 0.19, 0.2), 140);
+      this.playDholPulse(82, 0.19, 0.2, 0.14);
     }
   }
 
   private synthAgni(): void {
-    if (!this.ctx || !this.compressor || !this.noiseBuffer) return;
+    if (!this.ctx || !this.compressor || !this.noiseBuffer || !this.canSpawnVoice(true)) return;
     const now = this.ctx.currentTime;
 
     // Warm bandpass noise whoosh
@@ -568,30 +641,34 @@ export class SoundEngine {
     whoosh.connect(bp);
     bp.connect(env);
     env.connect(this.compressor);
+    this.registerVoice(whoosh, [whoosh, bp, env]);
     whoosh.start(now);
     whoosh.stop(now + 0.48);
 
-    // Crackling highpass ember pops
-    for (let i = 0; i < 5; i++) {
-      const t = now + 0.05 + i * 0.065;
-      const pop = this.ctx.createBufferSource();
-      pop.buffer = this.noiseBuffer;
-      const hp = this.ctx.createBiquadFilter();
-      hp.type = 'highpass';
-      hp.frequency.setValueAtTime(2600 + i * 300, t);
-      const pEnv = this.ctx.createGain();
+    // Crackling highpass ember pops (single scheduled noise source with envelope bursts instead of 5 separate filter graphs)
+    if (!this.canSpawnVoice(false)) return;
+    const pop = this.ctx.createBufferSource();
+    pop.buffer = this.noiseBuffer;
+    const hp = this.ctx.createBiquadFilter();
+    hp.type = 'highpass';
+    hp.frequency.setValueAtTime(2800, now + 0.05);
+    const pEnv = this.ctx.createGain();
+    pEnv.gain.setValueAtTime(0.0001, now);
+    for (let i = 0; i < 4; i++) {
+      const t = now + 0.05 + i * 0.075;
       pEnv.gain.setValueAtTime(0.14, t);
       pEnv.gain.exponentialRampToValueAtTime(0.0001, t + 0.035);
-      pop.connect(hp);
-      hp.connect(pEnv);
-      pEnv.connect(this.compressor);
-      pop.start(t);
-      pop.stop(t + 0.045);
     }
+    pop.connect(hp);
+    hp.connect(pEnv);
+    pEnv.connect(this.compressor);
+    this.registerVoice(pop, [pop, hp, pEnv]);
+    pop.start(now + 0.05);
+    pop.stop(now + 0.34);
   }
 
   private synthNodi(): void {
-    if (!this.ctx || !this.compressor || !this.noiseBuffer) return;
+    if (!this.ctx || !this.compressor || !this.noiseBuffer || !this.canSpawnVoice(true)) return;
     const now = this.ctx.currentTime;
 
     // Sweeping resonant lowpass water surge (300 Hz -> 1400 Hz -> 400 Hz)
@@ -624,6 +701,7 @@ export class SoundEngine {
     toneGain.connect(env);
     env.connect(this.compressor);
 
+    this.registerVoice(surge, [surge, lp, tone, toneGain, env]);
     surge.start(now);
     tone.start(now);
     surge.stop(now + 0.55);
@@ -631,7 +709,7 @@ export class SoundEngine {
   }
 
   private synthBidyut(): void {
-    if (!this.ctx || !this.compressor || !this.noiseBuffer) return;
+    if (!this.ctx || !this.compressor || !this.noiseBuffer || !this.canSpawnVoice(true)) return;
     const now = this.ctx.currentTime;
 
     // Sharp 3.2 kHz highpass crack
@@ -648,13 +726,15 @@ export class SoundEngine {
     crack.connect(hp);
     hp.connect(cEnv);
     cEnv.connect(this.compressor);
+    this.registerVoice(crack, [crack, hp, cEnv]);
     crack.start(now);
     crack.stop(now + 0.16);
 
     // Stacked inharmonic FM metallic thunder partials
     const ratios = [1.0, 1.59, 2.32];
-    ratios.forEach((ratio) => {
-      if (!this.ctx || !this.compressor) return;
+    for (let i = 0; i < ratios.length; i++) {
+      if (!this.ctx || !this.compressor || !this.canSpawnVoice(true)) break;
+      const ratio = ratios[i];
       const carrier = this.ctx.createOscillator();
       const mod = this.ctx.createOscillator();
       const modGain = this.ctx.createGain();
@@ -677,15 +757,16 @@ export class SoundEngine {
       carrier.connect(env);
       env.connect(this.compressor);
 
+      this.registerVoice(carrier, [carrier, mod, modGain, env]);
       carrier.start(now);
       mod.start(now);
       carrier.stop(now + 0.42);
       mod.stop(now + 0.42);
-    });
+    }
   }
 
   private synthChhayaPran(isPran: boolean): void {
-    if (!this.ctx || !this.compressor) return;
+    if (!this.ctx || !this.compressor || !this.canSpawnVoice(true)) return;
     const now = this.ctx.currentTime;
 
     // Dark sub-sine drone + eerie detuned harmonic shimmer
@@ -716,6 +797,7 @@ export class SoundEngine {
     shimGain.connect(env);
     env.connect(this.compressor);
 
+    this.registerVoice(sub, [sub, shimmerA, shimmerB, shimGain, env]);
     sub.start(now);
     shimmerA.start(now);
     shimmerB.start(now);
@@ -729,7 +811,7 @@ export class SoundEngine {
     const now = this.ctx.currentTime;
 
     if (element === 'Batash') {
-      // Wind-shear sweep
+      if (!this.canSpawnVoice(true)) return;
       const wind = this.ctx.createBufferSource();
       wind.buffer = this.noiseBuffer;
       const bp = this.ctx.createBiquadFilter();
@@ -747,11 +829,13 @@ export class SoundEngine {
       wind.connect(bp);
       bp.connect(env);
       env.connect(this.compressor);
+      this.registerVoice(wind, [wind, bp, env]);
       wind.start(now);
       wind.stop(now + 0.38);
     } else {
       // Snappy organic Briksho wood / Mati earth thump
       this.playDholPulse(element === 'Mati' ? 62 : 108, 0.28, 0.32);
+      if (!this.canSpawnVoice(true)) return;
       const crunch = this.ctx.createBufferSource();
       crunch.buffer = this.noiseBuffer;
       const lp = this.ctx.createBiquadFilter();
@@ -763,23 +847,25 @@ export class SoundEngine {
       crunch.connect(lp);
       lp.connect(env);
       env.connect(this.compressor);
+      this.registerVoice(crunch, [crunch, lp, env]);
       crunch.start(now);
       crunch.stop(now + 0.26);
     }
   }
 
-  public playSuperEffectiveHit(): void {
+  public playSuperEffectiveHit(offsetSec = 0): void {
     if (!this.ready() || !this.ctx || !this.compressor) return;
-    const now = this.ctx.currentTime;
+    const baseTime = this.ctx.currentTime + offsetSec;
 
     // Punchy low thump
-    this.playDholPulse(68, 0.28, 0.28);
+    this.playDholPulse(68, 0.28, 0.28, offsetSec);
 
     // Bright fifth-interval bell chime (1.414x FM shimmer)
     const freqs = [587.33, 880.0]; // D5 + A5 fifth interval
-    freqs.forEach((f, idx) => {
-      if (!this.ctx || !this.compressor) return;
-      const t = now + idx * 0.035;
+    for (let idx = 0; idx < freqs.length; idx++) {
+      if (!this.ctx || !this.compressor || !this.canSpawnVoice(true)) break;
+      const f = freqs[idx];
+      const t = baseTime + idx * 0.035;
       const carrier = this.ctx.createOscillator();
       const mod = this.ctx.createOscillator();
       const modGain = this.ctx.createGain();
@@ -802,11 +888,12 @@ export class SoundEngine {
       carrier.connect(env);
       env.connect(this.compressor);
 
+      this.registerVoice(carrier, [carrier, mod, modGain, env]);
       carrier.start(t);
       mod.start(t);
       carrier.stop(t + 0.45);
       mod.stop(t + 0.45);
-    });
+    }
   }
 }
 

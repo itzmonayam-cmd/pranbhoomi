@@ -9,10 +9,11 @@ import os from 'node:os';
 import path from 'node:path';
 
 const ROOT = process.cwd();
+const PKG = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
 const DIST_DIR = path.join(ROOT, 'dist');
 const ANDROID_DIR = path.join(ROOT, 'android');
 const ARTIFACTS_DIR = path.join(ROOT, 'artifacts');
-const OUTPUT_APK = path.join(ARTIFACTS_DIR, 'pranbhoomi-v0.1.0-landscape.apk');
+const OUTPUT_APK = path.join(ARTIFACTS_DIR, `pranbhoomi-v${PKG.version}-landscape.apk`);
 
 const SDK_ROOT = process.env.ANDROID_HOME || process.env.ANDROID_SDK_ROOT || '/opt/android-sdk';
 const BUILD_TOOLS = path.join(SDK_ROOT, 'build-tools', '35.0.0');
