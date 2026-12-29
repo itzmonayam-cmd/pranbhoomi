@@ -1,0 +1,265 @@
+{
+  "moves": {
+    "pradip_dive": {
+      "id": "pradip_dive",
+      "name": "Pradip Dive",
+      "bengaliName": "প্রদীপ ঝাঁপ",
+      "type": "Agni",
+      "category": "PHY",
+      "power": 65,
+      "accuracy": 100,
+      "pp": 12,
+      "hitstopMs": 70,
+      "critChance": 0.0625,
+      "vfxId": "pradip_dive",
+      "description": "Dives wrapped in a sacred brass-lamp flame arc, scattering glowing ember petals."
+    },
+    "ember_gale": {
+      "id": "ember_gale",
+      "name": "Ember Gale",
+      "bengaliName": "অঙ্গার ঝড়",
+      "type": "Agni",
+      "category": "SPC",
+      "power": 70,
+      "accuracy": 95,
+      "pp": 10,
+      "hitstopMs": 70,
+      "critChance": 0.0625,
+      "statusEffect": {
+        "status": "Burn",
+        "chance": 0.2,
+        "target": "enemy"
+      },
+      "vfxId": "ember_gale",
+      "description": "Unleashes a heated crimson wind spiral. 20% chance to inflict Burn."
+    },
+    "alpona_flame": {
+      "id": "alpona_flame",
+      "name": "Alpona Flame",
+      "bengaliName": "আলপনা শিখা",
+      "type": "Agni",
+      "category": "STA",
+      "power": 0,
+      "accuracy": 100,
+      "pp": 10,
+      "hitstopMs": 60,
+      "critChance": 0,
+      "statChanges": [
+        { "target": "self", "stat": "atk", "stages": 1, "chance": 1.0 },
+        { "target": "self", "stat": "spd", "stages": 1, "chance": 1.0 }
+      ],
+      "vfxId": "alpona_flame",
+      "description": "Traces a blazing chalk Alpona mandala beneath the user, raising ATK and SPD by +1."
+    },
+    "padma_surge": {
+      "id": "padma_surge",
+      "name": "Padma Surge",
+      "bengaliName": "পদ্মা জলোচ্ছ্বাস",
+      "type": "Nodi",
+      "category": "SPC",
+      "power": 72,
+      "accuracy": 100,
+      "pp": 10,
+      "hitstopMs": 75,
+      "critChance": 0.0625,
+      "vfxId": "padma_surge",
+      "description": "Summons a crashing river-tide crest that sweeps across the battlefield."
+    },
+    "lotus_pulse": {
+      "id": "lotus_pulse",
+      "name": "Lotus Pulse",
+      "bengaliName": "শাপলা স্পন্দন",
+      "type": "Pran",
+      "category": "SPC",
+      "power": 65,
+      "accuracy": 100,
+      "pp": 12,
+      "hitstopMs": 70,
+      "critChance": 0.0625,
+      "statChanges": [
+        { "target": "enemy", "stat": "def", "stages": -1, "chance": 0.15 }
+      ],
+      "vfxId": "lotus_pulse",
+      "description": "Radiates concentric lotus resonance waves. 15% chance to lower target DEF by -1."
+    },
+    "river_veil": {
+      "id": "river_veil",
+      "name": "River Veil",
+      "bengaliName": "নদীর আবরণ",
+      "type": "Nodi",
+      "category": "STA",
+      "power": 0,
+      "accuracy": 100,
+      "pp": 8,
+      "hitstopMs": 60,
+      "critChance": 0,
+      "healFraction": 0.2,
+      "statChanges": [
+        { "target": "self", "stat": "def", "stages": 1, "chance": 1.0 }
+      ],
+      "vfxId": "river_veil",
+      "description": "Wraps the user in soothing river ribbons, raising DEF +1 and restoring 20% max HP."
+    },
+    "sundarban_fang": {
+      "id": "sundarban_fang",
+      "name": "Sundarban Fang",
+      "bengaliName": "সুন্দরবন দংশন",
+      "type": "Briksho",
+      "category": "PHY",
+      "power": 68,
+      "accuracy": 100,
+      "pp": 12,
+      "hitstopMs": 75,
+      "critChance": 0.0625,
+      "vfxId": "sundarban_fang",
+      "description": "Tears forward with emerald jungle-spirit claws and razor mangrove leaves."
+    },
+    "mangrove_bind": {
+      "id": "mangrove_bind",
+      "name": "Mangrove Bind",
+      "bengaliName": "বাদাবন বন্ধন",
+      "type": "Briksho",
+      "category": "SPC",
+      "power": 60,
+      "accuracy": 95,
+      "pp": 12,
+      "hitstopMs": 70,
+      "critChance": 0.0625,
+      "statChanges": [
+        { "target": "enemy", "stat": "spd", "stages": -1, "chance": 0.3 }
+      ],
+      "vfxId": "mangrove_bind",
+      "description": "Erupts breathing mangrove roots under the foe. 30% chance to lower target SPD by -1."
+    },
+    "terracotta_slam": {
+      "id": "terracotta_slam",
+      "name": "Terracotta Slam",
+      "bengaliName": "পোড়ামাটি আঘাত",
+      "type": "Mati",
+      "category": "PHY",
+      "power": 75,
+      "accuracy": 95,
+      "pp": 10,
+      "hitstopMs": 80,
+      "critChance": 0.0625,
+      "vfxId": "terracotta_slam",
+      "description": "Crushes the ground with kiln-fired temple force, sending red-clay shards flying."
+    },
+    "high_voltage_monsoon": {
+      "id": "high_voltage_monsoon",
+      "name": "High-Voltage Monsoon",
+      "bengaliName": "বজ্র বর্ষণ",
+      "type": "Bidyut",
+      "category": "SPC",
+      "power": 78,
+      "accuracy": 92,
+      "pp": 8,
+      "hitstopMs": 85,
+      "critChance": 0.0625,
+      "statusEffect": {
+        "status": "Paralyze",
+        "chance": 0.2,
+        "target": "enemy"
+      },
+      "vfxId": "high_voltage_monsoon",
+      "description": "Calls down a forked monsoon lightning bolt. 20% chance to Paralyze."
+    },
+    "storm_wing": {
+      "id": "storm_wing",
+      "name": "Storm Wing",
+      "bengaliName": "কালবৈশাখী ডানা",
+      "type": "Batash",
+      "category": "PHY",
+      "power": 62,
+      "accuracy": 100,
+      "pp": 14,
+      "hitstopMs": 70,
+      "critChance": 0.25,
+      "vfxId": "storm_wing",
+      "description": "Slices through squall gusts at blinding speed. High 25% critical-hit ratio."
+    },
+    "mud_bastion": {
+      "id": "mud_bastion",
+      "name": "Mud Bastion",
+      "bengaliName": "কাদার দুর্গ",
+      "type": "Mati",
+      "category": "STA",
+      "power": 0,
+      "accuracy": 100,
+      "pp": 10,
+      "hitstopMs": 60,
+      "critChance": 0,
+      "statChanges": [
+        { "target": "self", "stat": "def", "stages": 2, "chance": 1.0 }
+      ],
+      "vfxId": "mud_bastion",
+      "description": "Locks rotating river-clay and terracotta plates around the user, raising DEF by +2."
+    },
+    "shadow_slash": {
+      "id": "shadow_slash",
+      "name": "Shadow Slash",
+      "bengaliName": "ছায়া ছেদন",
+      "type": "Chhaya",
+      "category": "PHY",
+      "power": 68,
+      "accuracy": 100,
+      "pp": 12,
+      "hitstopMs": 75,
+      "critChance": 0.125,
+      "vfxId": "shadow_slash",
+      "description": "Cleaves with a crescent of Kalo-Borsha night ink."
+    },
+    "bish_drishti": {
+      "id": "bish_drishti",
+      "name": "Bish-Drishti",
+      "bengaliName": "বিষদৃষ্টি",
+      "type": "Chhaya",
+      "category": "STA",
+      "power": 0,
+      "accuracy": 90,
+      "pp": 8,
+      "hitstopMs": 65,
+      "critChance": 0,
+      "statusEffect": {
+        "status": "SeverePoison",
+        "chance": 1.0,
+        "target": "enemy"
+      },
+      "vfxId": "bish_drishti",
+      "description": "Fixes a venomous monsoon glare on the foe, inflicting escalating Severe Poison."
+    },
+    "spirit_wail": {
+      "id": "spirit_wail",
+      "name": "Spirit Wail",
+      "bengaliName": "আত্মার আর্তনাদ",
+      "type": "Pran",
+      "category": "SPC",
+      "power": 62,
+      "accuracy": 95,
+      "pp": 10,
+      "hitstopMs": 70,
+      "critChance": 0.0625,
+      "statusEffect": {
+        "status": "MistDaze",
+        "chance": 0.4,
+        "target": "enemy"
+      },
+      "vfxId": "spirit_wail",
+      "description": "Echoes a haunting folk-mask cry across the mist. 40% chance to inflict Mist-Daze."
+    },
+    "kalo_borsha_crush": {
+      "id": "kalo_borsha_crush",
+      "name": "Kalo-Borsha Crush",
+      "bengaliName": "কালো-বর্ষা গ্রাস",
+      "type": "Chhaya",
+      "category": "PHY",
+      "power": 88,
+      "accuracy": 95,
+      "pp": 6,
+      "hitstopMs": 90,
+      "critChance": 0.1,
+      "vfxId": "kalo_borsha_crush",
+      "description": "Kal-Kumbhir's corrupted monsoon jaws crash down in a crimson-violet deluge."
+    }
+  }
+}

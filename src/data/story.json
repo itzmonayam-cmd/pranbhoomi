@@ -1,0 +1,74 @@
+{
+  "title": {
+    "gameTitle": "Pranbhoomi: Echoes of the Black Monsoon",
+    "bengaliTitle": "প্রাণভূমি: কালো বর্ষার প্রতিধ্বনি",
+    "version": "Test Version v0.1",
+    "tagline": "When the Kalo-Borsha drowns the delta in ink-dark rain, only a Warden's Sur-Bandhon can mend the fractured Ward-Seals."
+  },
+  "dialogues": {
+    "intro_arrival": {
+      "id": "intro_arrival",
+      "speaker": "Chronicle of Taltoli",
+      "lines": [
+        "The sky above the Meghna estuary bruises violet long before dusk. Oil lamps hiss against ash-heavy rain—the Kalo-Borsha has crossed the river.",
+        "Acharya Rudra's boat is gone from Taltoli Ghat, leaving only a lit brass lantern on the wet planks and a wax-sealed palm letter."
+      ]
+    },
+    "mentor_letter": {
+      "id": "mentor_letter",
+      "speaker": "Acharya Rudra's Letter",
+      "lines": [
+        "\"If you are reading this by the ghat lantern, the First Ward-Seal at Lal-Mati Shrine has already cracked.\"",
+        "\"The Kalo-Borsha is no ordinary storm—it twists the Pranjib's sacred Sur into blind fury. I have gone north toward the Sundarban bunds to hold the second seal.\"",
+        "\"Three young Pranjib wait beside my lantern. Listen to their pulse, form your Sur-Bandhon with one, and take my spare Pran-Kosh vessels to calm Lal-Mati Shrine.\""
+      ]
+    },
+    "starter_bonded": {
+      "id": "starter_bonded",
+      "speaker": "Sur-Bandhon Resonance",
+      "lines": [
+        "A warm Alpona ring flares across the rain-slick stones as your pulse locks in rhythm with your chosen companion.",
+        "Inside Acharya Rudra's satchel you also find 3 Tulsi Balms, 2 Nirmal Leaves, and 5 Pran-Kosh vessels for the road east through Banshbon Trail."
+      ]
+    },
+    "need_starter_before_trail": {
+      "id": "need_starter_before_trail",
+      "speaker": "Warden's Instinct",
+      "lines": [
+        "Wild Pranjib stirred by the Kalo-Borsha prowl the bamboo mist ahead. Read Acharya Rudra's letter at the ghat lantern and form a Sur-Bandhon first."
+      ]
+    },
+    "lantern_healed": {
+      "id": "lantern_healed",
+      "speaker": "Ghat Lantern Shrine",
+      "lines": [
+        "Sacred mustard-oil warmth washes over your party. Every Pranjib's HP, PP, and calm are fully restored."
+      ]
+    },
+    "ward_stone_confrontation": {
+      "id": "ward_stone_confrontation",
+      "speaker": "Fractured Ward-Stone",
+      "lines": [
+        "Black monsoon tar weeps from the cleft terracotta monolith. Beneath the flooded courtyard steps, armoured plates scrape against ancient brick.",
+        "Kal-Kumbhir—once the revered guardian of Lal-Mati Shrine—rises from the dark surge, its eyes burning violet with Kalo-Borsha corruption!",
+        "Weaken Kal-Kumbhir below 20% HP to purify it within a Pran-Kosh, or break the blight directly in battle!"
+      ]
+    },
+    "boss_purified_ending": {
+      "id": "boss_purified_ending",
+      "speaker": "First Ward-Seal Restored",
+      "lines": [
+        "As the black monsoon tar dissolves into warm golden mist, the terracotta reliefs of Lal-Mati Shrine glow once more.",
+        "Yet far across the delta horizon, three deeper pillars of violet lightning split the clouds—Acharya Rudra's warning was only the beginning.",
+        "First Ward-Seal restored! Free-roam unlocked across Taltoli Ghat, Banshbon Trail, and Lal-Mati Shrine (inspect the Ward-Stone anytime for a Guardian Rematch)."
+      ]
+    },
+    "ward_stone_rematch": {
+      "id": "ward_stone_rematch",
+      "speaker": "Purified Ward-Stone",
+      "lines": [
+        "An echo of Kal-Kumbhir's ancient guardian trial resonates within the mended Ward-Stone, ready to test your Sur-Bandhon anew!"
+      ]
+    }
+  }
+}

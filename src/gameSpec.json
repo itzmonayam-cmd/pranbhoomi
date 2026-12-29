@@ -1,0 +1,46 @@
+{
+  "logicalWidth": 1280,
+  "logicalHeight": 720,
+  "maxDt": 0.05,
+  "cameraDeadzoneX": 90,
+  "battle": {
+    "hitstopMsDefault": 70,
+    "shakeCapPx": 6,
+    "surMax": 100,
+    "surAwakenMultiplier": 1.35,
+    "stabMultiplier": 1.2,
+    "typeSuper": 1.5,
+    "typeNeutral": 1.0,
+    "typeResist": 0.65,
+    "bossCaptureHpThreshold": 0.2
+  },
+  "overworld": {
+    "playerSpeed": 250,
+    "solidRadiusDefault": 36,
+    "farParallax": 0.24,
+    "horizonFeatherPx": 6,
+    "depthScaleMin": 0.86,
+    "depthScaleMax": 1.1,
+    "contactShadowSinkPx": 3
+  },
+  "depthPlaneByZone": {
+    "taltoli_ghat": {
+      "worldWidth": 2200,
+      "horizonY": 510,
+      "zMin": 520,
+      "zMax": 690
+    },
+    "banshbon_trail": {
+      "worldWidth": 2600,
+      "horizonY": 510,
+      "zMin": 520,
+      "zMax": 690
+    },
+    "lal_mati_shrine": {
+      "worldWidth": 2200,
+      "horizonY": 510,
+      "zMin": 520,
+      "zMax": 690
+    }
+  }
+}

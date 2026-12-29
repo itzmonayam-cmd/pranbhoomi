@@ -1,0 +1,20 @@
+{
+  "name": "pranbhoomi-echoes-of-the-black-monsoon",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "test": "node --import tsx --test tests/sim.test.ts",
+    "check": "node tools/run-checks.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.2",
+    "fake-indexeddb": "^6.0.0",
+    "playwright": "^1.49.1",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2",
+    "vite": "^6.0.5"
+  }
+}

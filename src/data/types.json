@@ -1,0 +1,148 @@
+{
+  "types": {
+    "Agni": {
+      "id": "Agni",
+      "name": "Agni",
+      "bengaliName": "অগ্নি",
+      "englishMeaning": "Sacred Flame",
+      "color": "#e85d26",
+      "icon": "🔥",
+      "effectiveness": {
+        "Agni": 0.65,
+        "Nodi": 0.65,
+        "Briksho": 1.5,
+        "Bidyut": 1.0,
+        "Chhaya": 1.5,
+        "Mati": 0.65,
+        "Batash": 1.0,
+        "Pran": 1.0
+      }
+    },
+    "Nodi": {
+      "id": "Nodi",
+      "name": "Nodi",
+      "bengaliName": "নদী",
+      "englishMeaning": "River Current",
+      "color": "#1fa2c4",
+      "icon": "🌊",
+      "effectiveness": {
+        "Agni": 1.5,
+        "Nodi": 0.65,
+        "Briksho": 0.65,
+        "Bidyut": 0.65,
+        "Chhaya": 1.0,
+        "Mati": 1.5,
+        "Batash": 1.0,
+        "Pran": 1.0
+      }
+    },
+    "Briksho": {
+      "id": "Briksho",
+      "name": "Briksho",
+      "bengaliName": "বৃক্ষ",
+      "englishMeaning": "Mangrove Flora",
+      "color": "#2f9e5b",
+      "icon": "🌿",
+      "effectiveness": {
+        "Agni": 0.65,
+        "Nodi": 1.5,
+        "Briksho": 0.65,
+        "Bidyut": 1.0,
+        "Chhaya": 1.0,
+        "Mati": 1.5,
+        "Batash": 0.65,
+        "Pran": 1.0
+      }
+    },
+    "Bidyut": {
+      "id": "Bidyut",
+      "name": "Bidyut",
+      "bengaliName": "বিদ্যুৎ",
+      "englishMeaning": "Monsoon Thunder",
+      "color": "#e5b822",
+      "icon": "⚡",
+      "effectiveness": {
+        "Agni": 1.0,
+        "Nodi": 1.5,
+        "Briksho": 0.65,
+        "Bidyut": 0.65,
+        "Chhaya": 1.0,
+        "Mati": 0.65,
+        "Batash": 1.5,
+        "Pran": 1.0
+      }
+    },
+    "Chhaya": {
+      "id": "Chhaya",
+      "name": "Chhaya",
+      "bengaliName": "ছায়া",
+      "englishMeaning": "Monsoon Blight",
+      "color": "#6b3fa0",
+      "icon": "🌑",
+      "effectiveness": {
+        "Agni": 0.65,
+        "Nodi": 1.0,
+        "Briksho": 1.0,
+        "Bidyut": 1.0,
+        "Chhaya": 0.65,
+        "Mati": 1.0,
+        "Batash": 1.5,
+        "Pran": 1.5
+      }
+    },
+    "Mati": {
+      "id": "Mati",
+      "name": "Mati",
+      "bengaliName": "মাটি",
+      "englishMeaning": "Terracotta Earth",
+      "color": "#b85c38",
+      "icon": "🏺",
+      "effectiveness": {
+        "Agni": 1.5,
+        "Nodi": 0.65,
+        "Briksho": 0.65,
+        "Bidyut": 1.5,
+        "Chhaya": 1.0,
+        "Mati": 1.0,
+        "Batash": 0.65,
+        "Pran": 1.0
+      }
+    },
+    "Batash": {
+      "id": "Batash",
+      "name": "Batash",
+      "bengaliName": "বাতাস",
+      "englishMeaning": "Gale Wind",
+      "color": "#64b6ac",
+      "icon": "🍃",
+      "effectiveness": {
+        "Agni": 1.0,
+        "Nodi": 1.0,
+        "Briksho": 1.5,
+        "Bidyut": 0.65,
+        "Chhaya": 1.5,
+        "Mati": 0.65,
+        "Batash": 1.0,
+        "Pran": 1.0
+      }
+    },
+    "Pran": {
+      "id": "Pran",
+      "name": "Pran",
+      "bengaliName": "প্রাণ",
+      "englishMeaning": "Sacred Resonance",
+      "color": "#e06d94",
+      "icon": "🪷",
+      "effectiveness": {
+        "Agni": 1.0,
+        "Nodi": 1.0,
+        "Briksho": 1.0,
+        "Bidyut": 1.5,
+        "Chhaya": 1.5,
+        "Mati": 0.65,
+        "Batash": 1.0,
+        "Pran": 0.65
+      }
+    }
+  }
+}

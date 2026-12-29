@@ -1,0 +1,21 @@
+# Strict workspace allowlist so home-directory dotfiles, caches, and build outputs are never tracked
+/*
+
+!/.gitignore
+!/README.md
+!/package.json
+!/package-lock.json
+!/tsconfig.json
+!/vite.config.ts
+!/index.html
+!/manifest.json
+!/public/
+!/src/
+!/tests/
+!/tools/
+!/artifacts/
+
+node_modules/
+dist/
+*.log
+.DS_Store

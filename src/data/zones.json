@@ -1,0 +1,396 @@
+{
+  "startingZoneId": "taltoli_ghat",
+  "startingPosition": {
+    "x": 260,
+    "z": 605
+  },
+  "zones": {
+    "taltoli_ghat": {
+      "id": "taltoli_ghat",
+      "name": "Taltoli Ghat",
+      "bengaliName": "তালতলী ঘাট",
+      "subtitle": "Lantern River-Landing of the Old Warden",
+      "backdrop": "/assets/world/ow_taltoli_ghat.png",
+      "arena": "/assets/world/arena_river_trail.png",
+      "atmosphere": "lantern_sparks",
+      "worldWidth": 2200,
+      "horizonY": 510,
+      "zMin": 520,
+      "zMax": 690,
+      "exits": [
+        {
+          "id": "ghat_to_trail",
+          "direction": "east",
+          "triggerXMin": 2110,
+          "triggerXMax": 2200,
+          "targetZoneId": "banshbon_trail",
+          "targetX": 140,
+          "targetZ": 605,
+          "requiresStarter": true,
+          "blockedMessageId": "need_starter_before_trail"
+        }
+      ],
+      "props": [
+        {
+          "id": "ghat_mentor_lantern",
+          "kind": "mentor_shrine",
+          "sprite": "/assets/world/prop_lantern.png",
+          "x": 520,
+          "z": 575,
+          "solid": true,
+          "solidRadius": 40,
+          "interactRadius": 105,
+          "promptText": "[E] Read Mentor's Letter & Bond",
+          "afterStarterPromptText": "[E] Lantern Shrine — Rest & Heal",
+          "storyDialogueId": "mentor_letter"
+        },
+        {
+          "id": "ghat_pillar_west",
+          "kind": "pillar",
+          "sprite": "/assets/world/prop_terracotta_pillar.png",
+          "x": 860,
+          "z": 555,
+          "solid": true,
+          "solidRadius": 42,
+          "interactRadius": 0
+        },
+        {
+          "id": "ghat_pot_1",
+          "kind": "clay_pot",
+          "sprite": "/assets/world/prop_clay_pot.png",
+          "x": 1080,
+          "z": 625,
+          "solid": true,
+          "solidRadius": 34,
+          "interactRadius": 92,
+          "breakable": true,
+          "promptText": "[E] Break Clay Pot",
+          "loot": {
+            "itemId": "tulsi_balm",
+            "quantity": 2
+          }
+        },
+        {
+          "id": "ghat_pot_2",
+          "kind": "clay_pot",
+          "sprite": "/assets/world/prop_clay_pot.png",
+          "x": 1540,
+          "z": 585,
+          "solid": true,
+          "solidRadius": 34,
+          "interactRadius": 92,
+          "breakable": true,
+          "promptText": "[E] Break Clay Pot",
+          "loot": {
+            "itemId": "pran_kosh",
+            "quantity": 3
+          }
+        },
+        {
+          "id": "ghat_east_lantern",
+          "kind": "lantern_heal",
+          "sprite": "/assets/world/prop_lantern.png",
+          "x": 1920,
+          "z": 565,
+          "solid": true,
+          "solidRadius": 38,
+          "interactRadius": 95,
+          "promptText": "[E] Lantern Shrine Heal"
+        }
+      ],
+      "encounterPatches": []
+    },
+    "banshbon_trail": {
+      "id": "banshbon_trail",
+      "name": "Banshbon Trail",
+      "bengaliName": "বাঁশবন পথ",
+      "subtitle": "Mist-Drowned Bamboo & Tall-Reed Causeway",
+      "backdrop": "/assets/world/ow_banshbon_trail.png",
+      "arena": "/assets/world/arena_river_trail.png",
+      "atmosphere": "fireflies_mist",
+      "worldWidth": 2600,
+      "horizonY": 510,
+      "zMin": 520,
+      "zMax": 690,
+      "exits": [
+        {
+          "id": "trail_to_ghat",
+          "direction": "west",
+          "triggerXMin": 0,
+          "triggerXMax": 85,
+          "targetZoneId": "taltoli_ghat",
+          "targetX": 2040,
+          "targetZ": 605,
+          "requiresStarter": false
+        },
+        {
+          "id": "trail_to_shrine",
+          "direction": "east",
+          "triggerXMin": 2510,
+          "triggerXMax": 2600,
+          "targetZoneId": "lal_mati_shrine",
+          "targetX": 140,
+          "targetZ": 605,
+          "requiresStarter": true,
+          "blockedMessageId": "need_starter_before_trail"
+        }
+      ],
+      "props": [
+        {
+          "id": "trail_way_lantern",
+          "kind": "lantern_heal",
+          "sprite": "/assets/world/prop_lantern.png",
+          "x": 310,
+          "z": 565,
+          "solid": true,
+          "solidRadius": 38,
+          "interactRadius": 95,
+          "promptText": "[E] Lantern Shrine Heal"
+        },
+        {
+          "id": "trail_reeds_1a",
+          "kind": "tall_reeds",
+          "sprite": "/assets/world/prop_tall_reeds.png",
+          "x": 620,
+          "z": 590,
+          "solid": false,
+          "solidRadius": 0,
+          "interactRadius": 0
+        },
+        {
+          "id": "trail_reeds_1b",
+          "kind": "tall_reeds",
+          "sprite": "/assets/world/prop_tall_reeds.png",
+          "x": 740,
+          "z": 635,
+          "solid": false,
+          "solidRadius": 0,
+          "interactRadius": 0
+        },
+        {
+          "id": "trail_pot_1",
+          "kind": "clay_pot",
+          "sprite": "/assets/world/prop_clay_pot.png",
+          "x": 1060,
+          "z": 620,
+          "solid": true,
+          "solidRadius": 34,
+          "interactRadius": 92,
+          "breakable": true,
+          "promptText": "[E] Break Clay Pot",
+          "loot": {
+            "itemId": "nirmal_leaf",
+            "quantity": 2
+          }
+        },
+        {
+          "id": "trail_pillar_mid",
+          "kind": "pillar",
+          "sprite": "/assets/world/prop_terracotta_pillar.png",
+          "x": 1290,
+          "z": 565,
+          "solid": true,
+          "solidRadius": 42,
+          "interactRadius": 0
+        },
+        {
+          "id": "trail_reeds_2a",
+          "kind": "tall_reeds",
+          "sprite": "/assets/world/prop_tall_reeds.png",
+          "x": 1540,
+          "z": 585,
+          "solid": false,
+          "solidRadius": 0,
+          "interactRadius": 0
+        },
+        {
+          "id": "trail_reeds_2b",
+          "kind": "tall_reeds",
+          "sprite": "/assets/world/prop_tall_reeds.png",
+          "x": 1680,
+          "z": 640,
+          "solid": false,
+          "solidRadius": 0,
+          "interactRadius": 0
+        },
+        {
+          "id": "trail_pot_2",
+          "kind": "clay_pot",
+          "sprite": "/assets/world/prop_clay_pot.png",
+          "x": 1990,
+          "z": 595,
+          "solid": true,
+          "solidRadius": 34,
+          "interactRadius": 92,
+          "breakable": true,
+          "promptText": "[E] Break Clay Pot",
+          "loot": {
+            "itemId": "pran_kosh",
+            "quantity": 3
+          }
+        },
+        {
+          "id": "trail_reeds_3a",
+          "kind": "tall_reeds",
+          "sprite": "/assets/world/prop_tall_reeds.png",
+          "x": 2210,
+          "z": 610,
+          "solid": false,
+          "solidRadius": 0,
+          "interactRadius": 0
+        }
+      ],
+      "encounterPatches": [
+        {
+          "id": "banshbon_west_reeds",
+          "xMin": 550,
+          "xMax": 830,
+          "zMin": 540,
+          "zMax": 675,
+          "stepDistance": 120,
+          "encounterChance": 0.65,
+          "table": [
+            { "speciesId": "jonakipoka", "weight": 45, "minLevel": 5, "maxLevel": 6 },
+            { "speciesId": "pankakachhop", "weight": 30, "minLevel": 5, "maxLevel": 6 },
+            { "speciesId": "nishichhaya", "weight": 25, "minLevel": 5, "maxLevel": 7 }
+          ]
+        },
+        {
+          "id": "banshbon_mid_reeds",
+          "xMin": 1470,
+          "xMax": 1760,
+          "zMin": 540,
+          "zMax": 680,
+          "stepDistance": 115,
+          "encounterChance": 0.7,
+          "table": [
+            { "speciesId": "nishichhaya", "weight": 40, "minLevel": 6, "maxLevel": 7 },
+            { "speciesId": "pankakachhop", "weight": 35, "minLevel": 6, "maxLevel": 7 },
+            { "speciesId": "jonakipoka", "weight": 25, "minLevel": 6, "maxLevel": 7 }
+          ]
+        },
+        {
+          "id": "banshbon_east_reeds",
+          "xMin": 2130,
+          "xMax": 2360,
+          "zMin": 545,
+          "zMax": 680,
+          "stepDistance": 115,
+          "encounterChance": 0.7,
+          "table": [
+            { "speciesId": "nishichhaya", "weight": 45, "minLevel": 6, "maxLevel": 8 },
+            { "speciesId": "jonakipoka", "weight": 30, "minLevel": 6, "maxLevel": 7 },
+            { "speciesId": "pankakachhop", "weight": 25, "minLevel": 6, "maxLevel": 8 }
+          ]
+        }
+      ]
+    },
+    "lal_mati_shrine": {
+      "id": "lal_mati_shrine",
+      "name": "Lal-Mati Shrine",
+      "bengaliName": "লাল-মাটি মন্দির",
+      "subtitle": "Fractured Terracotta Sanctum of the First Ward-Seal",
+      "backdrop": "/assets/world/ow_lal_mati_shrine.png",
+      "arena": "/assets/world/arena_terracotta_shrine.png",
+      "atmosphere": "kalo_borsha_storm",
+      "worldWidth": 2200,
+      "horizonY": 510,
+      "zMin": 520,
+      "zMax": 690,
+      "exits": [
+        {
+          "id": "shrine_to_trail",
+          "direction": "west",
+          "triggerXMin": 0,
+          "triggerXMax": 85,
+          "targetZoneId": "banshbon_trail",
+          "targetX": 2440,
+          "targetZ": 605,
+          "requiresStarter": false
+        }
+      ],
+      "props": [
+        {
+          "id": "shrine_entry_lantern",
+          "kind": "lantern_heal",
+          "sprite": "/assets/world/prop_lantern.png",
+          "x": 380,
+          "z": 570,
+          "solid": true,
+          "solidRadius": 38,
+          "interactRadius": 95,
+          "promptText": "[E] Lantern Shrine Heal"
+        },
+        {
+          "id": "shrine_pot_1",
+          "kind": "clay_pot",
+          "sprite": "/assets/world/prop_clay_pot.png",
+          "x": 740,
+          "z": 630,
+          "solid": true,
+          "solidRadius": 34,
+          "interactRadius": 92,
+          "breakable": true,
+          "promptText": "[E] Break Clay Pot",
+          "loot": {
+            "itemId": "tulsi_balm",
+            "quantity": 2
+          }
+        },
+        {
+          "id": "shrine_pillar_north",
+          "kind": "pillar",
+          "sprite": "/assets/world/prop_terracotta_pillar.png",
+          "x": 1120,
+          "z": 550,
+          "solid": true,
+          "solidRadius": 44,
+          "interactRadius": 0
+        },
+        {
+          "id": "shrine_pillar_south",
+          "kind": "pillar",
+          "sprite": "/assets/world/prop_terracotta_pillar.png",
+          "x": 1120,
+          "z": 655,
+          "solid": true,
+          "solidRadius": 44,
+          "interactRadius": 0
+        },
+        {
+          "id": "shrine_pot_2",
+          "kind": "clay_pot",
+          "sprite": "/assets/world/prop_clay_pot.png",
+          "x": 1390,
+          "z": 585,
+          "solid": true,
+          "solidRadius": 34,
+          "interactRadius": 92,
+          "breakable": true,
+          "promptText": "[E] Break Clay Pot",
+          "loot": {
+            "itemId": "nirmal_leaf",
+            "quantity": 2
+          }
+        },
+        {
+          "id": "lal_mati_ward_stone",
+          "kind": "ward_stone",
+          "sprite": "/assets/world/prop_ward_stone.png",
+          "x": 1760,
+          "z": 595,
+          "solid": true,
+          "solidRadius": 54,
+          "interactRadius": 130,
+          "promptText": "[E] Inspect Cracked Ward-Stone",
+          "rematchPromptText": "[E] Resonate with Purified Ward-Stone (Rematch)",
+          "bossSpeciesId": "kalkumbhir",
+          "bossLevel": 8,
+          "storyDialogueId": "ward_stone_confrontation",
+          "rematchDialogueId": "ward_stone_rematch"
+        }
+      ],
+      "encounterPatches": []
+    }
+  }
+}

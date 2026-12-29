@@ -1,0 +1,172 @@
+{
+  "species": {
+    "agnipakhi": {
+      "id": "agnipakhi",
+      "name": "Agnipakhi",
+      "bengaliName": "অগ্নিপাখি",
+      "title": "The Pradip-Crested Swift",
+      "role": "starter",
+      "isBoss": false,
+      "types": ["Agni", "Batash"],
+      "baseStats": {
+        "hp": 115,
+        "atk": 62,
+        "def": 48,
+        "spd": 68
+      },
+      "canonicalFacing": "right",
+      "moves": ["pradip_dive", "ember_gale", "storm_wing", "alpona_flame"],
+      "sprites": {
+        "idle": "/assets/creatures/agnipakhi_idle.png",
+        "attack": "/assets/creatures/agnipakhi_attack.png",
+        "hit": "/assets/creatures/agnipakhi_hit.png",
+        "faint": "/assets/creatures/agnipakhi_faint.png"
+      },
+      "lore": "Born from evening ghat oil-lamps carried aloft by pre-monsoon gales, Agnipakhi's tail-flame never gutters even in torrential rain."
+    },
+    "jalshishu": {
+      "id": "jalshishu",
+      "name": "Jalshishu",
+      "bengaliName": "জলশিশু",
+      "title": "The Lotus-River Dolphin",
+      "role": "starter",
+      "isBoss": false,
+      "types": ["Nodi", "Pran"],
+      "baseStats": {
+        "hp": 125,
+        "atk": 54,
+        "def": 58,
+        "spd": 58
+      },
+      "canonicalFacing": "right",
+      "moves": ["padma_surge", "lotus_pulse", "river_veil", "spirit_wail"],
+      "sprites": {
+        "idle": "/assets/creatures/jalshishu_idle.png",
+        "attack": "/assets/creatures/jalshishu_attack.png",
+        "hit": "/assets/creatures/jalshishu_hit.png",
+        "faint": "/assets/creatures/jalshishu_faint.png"
+      },
+      "lore": "A gentle river-spirit of the Meghna-Padma confluence whose sonar hums calm corrupted waters and mend fractured Sur-bonds."
+    },
+    "baghshabok": {
+      "id": "baghshabok",
+      "name": "Baghshabok",
+      "bengaliName": "বাঘশাবক",
+      "title": "The Sundarban Root-Cub",
+      "role": "starter",
+      "isBoss": false,
+      "types": ["Briksho", "Mati"],
+      "baseStats": {
+        "hp": 120,
+        "atk": 66,
+        "def": 56,
+        "spd": 54
+      },
+      "canonicalFacing": "right",
+      "moves": ["sundarban_fang", "terracotta_slam", "mangrove_bind", "mud_bastion"],
+      "sprites": {
+        "idle": "/assets/creatures/baghshabok_idle.png",
+        "attack": "/assets/creatures/baghshabok_attack.png",
+        "hit": "/assets/creatures/baghshabok_hit.png",
+        "faint": "/assets/creatures/baghshabok_faint.png"
+      },
+      "lore": "Striped in terracotta clay and living mangrove bark, Baghshabok guards the ancient boundary shrines between delta forest and village."
+    },
+    "jonakipoka": {
+      "id": "jonakipoka",
+      "name": "Jonakipoka",
+      "bengaliName": "জোনাকিপোকা",
+      "title": "The Thunder-Lantern Beetle",
+      "role": "wild",
+      "isBoss": false,
+      "types": ["Bidyut", "Batash"],
+      "baseStats": {
+        "hp": 105,
+        "atk": 60,
+        "def": 45,
+        "spd": 72
+      },
+      "canonicalFacing": "left",
+      "moves": ["high_voltage_monsoon", "storm_wing", "lotus_pulse", "alpona_flame"],
+      "sprites": {
+        "idle": "/assets/creatures/jonakipoka_idle.png",
+        "attack": "/assets/creatures/jonakipoka_attack.png",
+        "hit": "/assets/creatures/jonakipoka_hit.png",
+        "faint": "/assets/creatures/jonakipoka_faint.png"
+      },
+      "lore": "Swarming through damp bamboo groves before lightning strikes, Jonakipoka stores storm-charge inside its translucent brass carapace."
+    },
+    "pankakachhop": {
+      "id": "pankakachhop",
+      "name": "Pankakachhop",
+      "bengaliName": "পাঁককাছিম",
+      "title": "The Kiln-Shell Terrapin",
+      "role": "wild",
+      "isBoss": false,
+      "types": ["Mati", "Nodi"],
+      "baseStats": {
+        "hp": 145,
+        "atk": 50,
+        "def": 74,
+        "spd": 36
+      },
+      "canonicalFacing": "left",
+      "moves": ["terracotta_slam", "padma_surge", "mud_bastion", "river_veil"],
+      "sprites": {
+        "idle": "/assets/creatures/pankakachhop_idle.png",
+        "attack": "/assets/creatures/pankakachhop_attack.png",
+        "hit": "/assets/creatures/pankakachhop_hit.png",
+        "faint": "/assets/creatures/pankakachhop_faint.png"
+      },
+      "lore": "Carrying weathered temple relief carvings across its river-silt shell, Pankakachhop can outlast any monsoon flood."
+    },
+    "nishichhaya": {
+      "id": "nishichhaya",
+      "name": "Nishichhaya",
+      "bengaliName": "নিশিছায়া",
+      "title": "The Mist-Mask Wraith",
+      "role": "wild",
+      "isBoss": false,
+      "types": ["Chhaya", "Pran"],
+      "baseStats": {
+        "hp": 110,
+        "atk": 65,
+        "def": 50,
+        "spd": 64
+      },
+      "canonicalFacing": "left",
+      "moves": ["shadow_slash", "spirit_wail", "bish_drishti", "lotus_pulse"],
+      "sprites": {
+        "idle": "/assets/creatures/nishichhaya_idle.png",
+        "attack": "/assets/creatures/nishichhaya_attack.png",
+        "hit": "/assets/creatures/nishichhaya_hit.png",
+        "faint": "/assets/creatures/nishichhaya_faint.png"
+      },
+      "lore": "Drifting between bamboo reeds at twilight, Nishichhaya mimics forgotten lullabies when agitated by the Kalo-Borsha fog."
+    },
+    "kalkumbhir": {
+      "id": "kalkumbhir",
+      "name": "Kal-Kumbhir",
+      "bengaliName": "কালকুম্ভীর",
+      "title": "Blighted Guardian of Lal-Mati Shrine",
+      "role": "boss",
+      "isBoss": true,
+      "types": ["Chhaya", "Nodi"],
+      "baseStats": {
+        "hp": 260,
+        "atk": 74,
+        "def": 66,
+        "spd": 52
+      },
+      "canonicalFacing": "left",
+      "moves": ["kalo_borsha_crush", "padma_surge", "terracotta_slam", "bish_drishti"],
+      "sprites": {
+        "idle": "/assets/creatures/kalkumbhir_idle.png",
+        "attack": "/assets/creatures/kalkumbhir_attack.png",
+        "hit": "/assets/creatures/kalkumbhir_hit.png",
+        "faint": "/assets/creatures/kalkumbhir_faint.png"
+      },
+      "lore": "Once the revered river-gharial protector of Lal-Mati Shrine, now shackled in black monsoon tar from the fractured Ward-Stone."
+    }
+  }
+}

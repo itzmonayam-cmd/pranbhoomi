@@ -1,0 +1,40 @@
+{
+  "items": {
+    "tulsi_balm": {
+      "id": "tulsi_balm",
+      "name": "Tulsi Balm",
+      "bengaliName": "তুলসী মলম",
+      "category": "medicine",
+      "healAmount": 70,
+      "curesStatus": false,
+      "isCaptureVessel": false,
+      "usableInOverworld": true,
+      "usableInBattle": true,
+      "description": "Fragrant sacred-basil salve steeped in warm mustard oil. Restores 70 HP to one Pranjib."
+    },
+    "nirmal_leaf": {
+      "id": "nirmal_leaf",
+      "name": "Nirmal Leaf",
+      "bengaliName": "নির্মল পাতা",
+      "category": "remedy",
+      "healAmount": 0,
+      "curesStatus": true,
+      "isCaptureVessel": false,
+      "usableInOverworld": true,
+      "usableInBattle": true,
+      "description": "Dew-washed neem and lotus leaf wrap that cleanses Burn, Poison, Severe Poison, Paralyze, or Mist-Daze."
+    },
+    "pran_kosh": {
+      "id": "pran_kosh",
+      "name": "Pran-Kosh",
+      "bengaliName": "প্রাণ-কোষ",
+      "category": "vessel",
+      "healAmount": 0,
+      "curesStatus": false,
+      "isCaptureVessel": true,
+      "usableInOverworld": false,
+      "usableInBattle": true,
+      "description": "Inscribed brass-and-terracotta resonance vessel that harmonizes with a wild or weakened Pranjib's Sur."
+    }
+  }
+}
