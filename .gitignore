@@ -15,10 +15,12 @@
 !/tools/
 !/artifacts/
 !/android/
+!/releases/
 
 node_modules/
 dist/
 *.apk
+!/releases/*.apk
 *.idsig
 *.jks
 *.p12
