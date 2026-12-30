@@ -1,0 +1,12 @@
+{
+  "sourceClipDurationSec": 3,
+  "chromaKey": "#FF00FF",
+  "cellSize": 384,
+  "anchor": [0.5, 1.0],
+  "clips": {
+    "idle":   { "mode": "resample", "targetFrames": 24, "fps": 12, "loop": true },
+    "attack": { "mode": "trim", "start": 0.0, "end": 1.25, "fps": 16, "maxFrames": 20, "loop": false },
+    "hurt":   { "mode": "trim", "start": 0.0, "end": 0.75, "fps": 16, "maxFrames": 12, "loop": false },
+    "faint":  { "mode": "trim", "start": 0.0, "end": 1.65, "fps": 12, "maxFrames": 20, "loop": false }
+  }
+}
